@@ -72,7 +72,8 @@ export const strassen = async (kommune, bezirk) =>
 const adressfelder = ({ kommune, bezirk, strasse }) => ({ f_id_kommune: kommune, ...(bezirk && { f_id_bezirk: bezirk }), f_id_strasse: strasse });
 
 export const hausnummern = async (adresse) =>
-  pflicht(liste(await rufe("auswahl_strasse_set", adressfelder(adresse)), "f_id_strasse_hnr"), "Hausnummern");
+  pflicht(liste(await rufe("auswahl_strasse_set", adressfelder(adresse)), "f_id_strasse_hnr"), "Hausnummern")
+    .map((n) => ({ ...n, name: n.name.replace(/,(?=\S)/g, ", ") })); // "40,40a,42" ließe sich sonst nicht umbrechen
 
 /** Alle Termine der Adresse von einem Tag bis zu einem anderen */
 export async function termine(adresse, von, bis) {
