@@ -14,7 +14,8 @@ test("Daten sind stimmig", () => {
   assert.equal(ORTE.length, 24);
   for (const o of ORTE) {
     assert.match(o.telefon, /^0\d+ [\d-]+$/);
-    assert.match(o.mail.join("@"), /^[a-z.-]+@[a-z-]+\.de$/);
+    // Nur Sammelpostfächer, keine Adressen einzelner Mitarbeiter
+    assert.match(o.mail.join("@"), /^(abfall|abfallberatung|info|gemeinde|stadt|rathaus|post|kontakt)@[a-z-]+\.de$/);
   }
   assert.equal(new Set(ORTE.map((o) => o.mail.join("@"))).size, 24);
   assert.equal(new Set(PLAENE.map((p) => p.ort + p.id)).size, PLAENE.length);
@@ -282,6 +283,9 @@ test("E-Mail nennt Bekanntes und fragt nur nach dem Rest", () => {
   assert.deepEqual(fragen(mail([{ ...t, plaene: PLAENE.filter((p) => p.ort === "Hörstel" && p.art === "Biotonne") }])), ["- In welchem Bezirk oder Ortsteil liegt meine Adresse?"]);
   assert.deepEqual(fragen(mail([{ ...t, tag: 5, wochen: 2 }], true)), ["- Stimmen diese Angaben für meine Adresse?"]);
   assert.equal(angaben({ bezirk: "Bezirk 1", tag: 1, wochen: 2 }), "Bezirk 1, Montag, alle 2 Wochen");
+
+  const anfang = (adresse) => schreibeMail({ ort: "Rheine", adresse, jahr: "2027", tonnen: [] }).text;
+  assert.ok(anfang("info@b.de").includes("an die Abfallberatung weiter") && !anfang("abfall@b.de").includes("weiter."));
 
   const m = mail([{ ...t, tag: 2, wochen: 2 }]);
   const u = new URL(m.url);

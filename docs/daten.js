@@ -1,31 +1,32 @@
-// Telefon und E-Mail der Abfallberatungen laut egst.de, Stand 22.12.2026. Die Adressen sind
-// geteilt, damit einfache Adresssammler sie hier nicht finden.
+// Telefonnummern der Abfallberatungen laut egst.de, Stand 22.12.2026.
+// mail: nur Sammelpostfächer, nie Adressen einzelner Mitarbeiter. Am besten das der
+// Abfallberatung, sonst das des Rathauses. Geteilt, damit Adresssammler sie nicht finden.
 // seite: wo der Kalender steht, wenn er unter KALENDER noch fehlt.
 export const ORTE = [
-  { name: "Altenberge", telefon: "02505 82-19", mail: ["lisa.wollowski", "altenberge.de"] },
+  { name: "Altenberge", telefon: "02505 82-19", mail: ["gemeinde", "altenberge.de"] },
   { name: "Emsdetten", telefon: "02572 922-444", mail: ["abfall", "emsdetten.de"] },
-  { name: "Greven", telefon: "02571 9204-00", mail: ["andre.goecke", "stadt-greven.de"] },
-  { name: "Hopsten", telefon: "05458 9325-24", mail: ["mueer", "hopsten.de"] },
-  { name: "Hörstel", telefon: "05454 911-134", mail: ["m.kalisch", "hoerstel.de"] },
+  { name: "Greven", telefon: "02571 9204-00", mail: ["info", "stadt-greven.de"] },
+  { name: "Hopsten", telefon: "05458 9325-24", mail: ["info", "hopsten.de"] },
+  { name: "Hörstel", telefon: "05454 911-134", mail: ["stadt", "hoerstel.de"] },
   { name: "Horstmar", telefon: "02558 79-51", mail: ["abfall", "horstmar.de"] },
   { name: "Ibbenbüren", telefon: "05451 931-6800", mail: ["abfallberatung", "ibbenbueren.de"] },
-  { name: "Ladbergen", telefon: "05485 81-415", mail: ["dieckmann", "ladbergen.de"] },
-  { name: "Laer", telefon: "02554 910-200", mail: ["daniel.theis", "laer.de"], seite: { titel: "Abfallkalender 2027 der Gemeinde Laer", url: "https://www.laer.de/de/optigov/?ansicht=dienstleistung&eintrag=129" } },
+  { name: "Ladbergen", telefon: "05485 81-415", mail: ["info", "ladbergen.de"] },
+  { name: "Laer", telefon: "02554 910-200", mail: ["rathaus", "laer.de"], seite: { titel: "Abfallkalender 2027 der Gemeinde Laer", url: "https://www.laer.de/de/optigov/?ansicht=dienstleistung&eintrag=129" } },
   { name: "Lengerich", telefon: "05481 33-508", mail: ["abfallberatung", "lengerich.de"] },
-  { name: "Lienen", telefon: "05483 7396-64", mail: ["a.mielemeier", "lienen.de"], seite: { titel: "Entsorgungskalender der Gemeinde Lienen", url: "https://www.lienen.de/ver-und-entsorgung" } },
-  { name: "Lotte", telefon: "05404 889-53", mail: ["wilm-chemnitz", "lotte.de"] },
-  { name: "Metelen", telefon: "02556 89-47", mail: ["thomas.krabbe", "metelen.de"] },
-  { name: "Mettingen", telefon: "05452 52-30", mail: ["daut", "mettingen.de"] },
+  { name: "Lienen", telefon: "05483 7396-64", mail: ["info", "lienen.de"], seite: { titel: "Entsorgungskalender der Gemeinde Lienen", url: "https://www.lienen.de/ver-und-entsorgung" } },
+  { name: "Lotte", telefon: "05404 889-53", mail: ["info", "lotte.de"] },
+  { name: "Metelen", telefon: "02556 89-47", mail: ["info", "metelen.de"] },
+  { name: "Mettingen", telefon: "05452 52-30", mail: ["info", "mettingen.de"] },
   { name: "Neuenkirchen", telefon: "05973 926-370", mail: ["abfallberatung", "neuenkirchen.de"] },
-  { name: "Nordwalde", telefon: "02573 929-137", mail: ["eggert", "nordwalde.de"] },
-  { name: "Ochtrup", telefon: "02553 73-313", mail: ["fabian.tillmann", "ochtrup.de"] },
-  { name: "Recke", telefon: "05453 910-40", mail: ["hermann", "recke.de"], seite: { titel: "Entsorgungskalender der Gemeinde Recke", url: "https://www.recke.de/Rathaus/Service-Portal.htm?ansicht=dienstleistung&eintrag=137" } },
-  { name: "Rheine", telefon: "05971 9548-712", mail: ["tanja.starke", "tbrheine.de"] },
-  { name: "Saerbeck", telefon: "02574 89-404", mail: ["simone.winninghoff", "saerbeck.de"], seite: { titel: "Abfallkalender 2027 der Gemeinde Saerbeck", url: "https://www.saerbeck.de/Aktuelles/Abfallkalender-2027-werden-zugestellt.html" } },
-  { name: "Steinfurt", telefon: "02552 925-253", mail: ["debbie.schuerhoerster", "stadt-steinfurt.de"] },
-  { name: "Tecklenburg", telefon: "05482 7039-24", mail: ["bartsch", "tecklenburg.de"] },
-  { name: "Westerkappeln", telefon: "05404 887-125", mail: ["friedhelm.wilbrand", "westerkappeln.de"] },
-  { name: "Wettringen", telefon: "02557 78-33", mail: ["frederik.bruenen", "wettringen.de"] },
+  { name: "Nordwalde", telefon: "02573 929-137", mail: ["gemeinde", "nordwalde.de"] },
+  { name: "Ochtrup", telefon: "02553 73-313", mail: ["post", "ochtrup.de"] },
+  { name: "Recke", telefon: "05453 910-40", mail: ["info", "recke.de"], seite: { titel: "Entsorgungskalender der Gemeinde Recke", url: "https://www.recke.de/Rathaus/Service-Portal.htm?ansicht=dienstleistung&eintrag=137" } },
+  { name: "Rheine", telefon: "05971 9548-712", mail: ["kontakt", "tbrheine.de"] },
+  { name: "Saerbeck", telefon: "02574 89-404", mail: ["info", "saerbeck.de"], seite: { titel: "Abfallkalender 2027 der Gemeinde Saerbeck", url: "https://www.saerbeck.de/Aktuelles/Abfallkalender-2027-werden-zugestellt.html" } },
+  { name: "Steinfurt", telefon: "02552 925-253", mail: ["info", "stadt-steinfurt.de"] },
+  { name: "Tecklenburg", telefon: "05482 7039-24", mail: ["info", "tecklenburg.de"] },
+  { name: "Westerkappeln", telefon: "05404 887-125", mail: ["info", "westerkappeln.de"] },
+  { name: "Wettringen", telefon: "02557 78-33", mail: ["info", "wettringen.de"] },
 ];
 
 // Emsdetten leert je Bezirk alles am selben Wochentag. Restmüll gibt es alle zwei Wochen

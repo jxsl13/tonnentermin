@@ -32,7 +32,7 @@ npm test    # braucht Node 20 oder neuer
 - Jeder Schritt zeigt nur, was zu den bisherigen Antworten passt. Schritte mit nur einer Möglichkeit entfallen.
 - Liegt der Kalender der Kommune vor, sind alle Verschiebungen enthalten, und es bleibt höchstens die Frage nach Wochentag, Rhythmus oder Bezirk.
 - Sonst fragt die Seite in jeder Woche mit Feiertag und in der Woche von Rosenmontag nach. Sie rät nie, denn Kommunen verschieben unterschiedlich, auch Tage vor dem Feiertag. "Weiß ich nicht" legt einen Hinweis auf den frühesten möglichen Tag.
-- Jeder Schritt zeigt Kalender, Telefon und E-Mail der Abfallberatung. Die E-Mail öffnet sich im Mailprogramm mit fertigem Text und fragt nur, was noch offen ist. Die Seite selbst verschickt nichts.
+- Jeder Schritt zeigt Kalender, Telefon und E-Mail. Als Adresse dienen nur Sammelpostfächer, nie einzelne Mitarbeiter. Die E-Mail öffnet sich im Mailprogramm mit fertigem Text und fragt nur, was noch offen ist. Die Seite selbst verschickt nichts.
 - Serien laufen bis Jahresende, bei Beginn im Dezember bis Ende des Folgejahres.
 - Vergangene Tage kommen nicht in die Datei.
 

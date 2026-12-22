@@ -167,7 +167,9 @@ export function schreibeMail({ ort, adresse, jahr, tonnen, fertig }) {
     else if (!fertig && !t.plaene.length) fragen.push(`Welche Termine verschieben sich ${jahr} wegen Feiertagen?`);
   }
   const betreff = `Abfuhrtermine ${jahr} in ${ort}${tonnen.length === 1 ? `: ${tonnen[0].art}` : ""}`;
-  const text = ["Guten Tag,", "", `ich möchte mir die Abfuhrtermine ${jahr} in meinen Kalender eintragen und brauche dafür Ihre Hilfe.`, "",
+  // Im Postfach des Rathauses soll sofort klar sein, wohin die E-Mail gehört.
+  const weiter = adresse.startsWith("abfall") ? [] : ["bitte leiten Sie diese E-Mail an die Abfallberatung weiter.", ""];
+  const text = ["Guten Tag,", "", ...weiter, `${weiter.length ? "Ich" : "ich"} möchte mir die Abfuhrtermine ${jahr} in meinen Kalender eintragen und brauche dafür Ihre Hilfe.`, "",
     "Straße und Hausnummer: ", `Ort: ${ort}`, ...bekannt, "", ...fragen.map((f) => `- ${f}`), "", "Vielen Dank und freundliche Grüße", ""].join("\r\n");
   return { betreff, text, url: `mailto:${adresse}?subject=${encodeURIComponent(betreff)}&body=${encodeURIComponent(text)}` };
 }
