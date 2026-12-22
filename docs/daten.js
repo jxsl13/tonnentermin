@@ -1,6 +1,3 @@
-// Impressum und Datenschutzerklärung erscheinen in der Fußzeile, sobald hier eine Adresse steht.
-export const RECHT = { impressum: "", datenschutz: "" };
-
 // Telefonnummern der Abfallberatungen laut egst.de, Stand 22.12.2026
 export const ORTE = [
   { name: "Altenberge", telefon: "02505 82-19" },
@@ -29,47 +26,73 @@ export const ORTE = [
   { name: "Wettringen", telefon: "02557 78-33" },
 ];
 
-// Pläne der Städte. Wo einer vorliegt, entfallen die Fragen nach nächster Abfuhr und Feiertagen.
-// wochentag: 1 = Montag bis 5 = Freitag. verschoben: tatsächlicher Tag zu regulärem Tag.
-export const PLAENE = [
+/*
+ * Kalender der Kommunen für 2027, abgelesen aus den Original-PDFs am 22.12.2026.
+ *
+ * touren:     woche ist der Montag der ersten Abfuhrwoche, tage sind die möglichen
+ *             Wochentage (1 = Montag bis 5 = Freitag).
+ * verschoben: regulärer Tag zu tatsächlichem Tag. Es gelten nur Tage, die der Kalender
+ *             zeigt, nie eine angenommene Feiertagsregel: Ibbenbüren zieht zum Beispiel
+ *             auch wegen eines Betriebsausflugs vor.
+ */
+export const KALENDER = [
   {
-    id: "papiercontainer-mo-14", ort: "Ibbenbüren", art: "Papiercontainer", wochentag: 1, wochen: 2,
-    quelle: { titel: "Abfallkalender Containerabfuhr 2027, Stadt Ibbenbüren", url: "https://www.ibbenbueren.de/media/custom/3030_10270_1.PDF?1795534979" },
-    verschoben: {"2027-03-30": "2027-03-29"},
-    termine: [
-      "2027-01-04", "2027-01-18", "2027-02-01", "2027-02-15", "2027-03-01", "2027-03-15", "2027-03-30",
-      "2027-04-12", "2027-04-26", "2027-05-10", "2027-05-24", "2027-06-07", "2027-06-21", "2027-07-05",
-      "2027-07-19", "2027-08-02", "2027-08-16", "2027-08-30", "2027-09-13", "2027-09-27", "2027-10-11",
-      "2027-10-25", "2027-11-08", "2027-11-22", "2027-12-06", "2027-12-20",
+    ort: "Ibbenbüren", jahr: 2027,
+    quelle: { titel: "Abfallkalender 2027, Stadt Ibbenbüren", url: "https://www.ibbenbueren.de/media/custom/3030_10269_1.PDF?1795534936" },
+    touren: [
+      { art: "Restmüll", wochen: 4, woche: "2027-01-18", tage: [1, 2, 3, 4, 5] },
+      { art: "Biotonne", wochen: 2, woche: "2026-12-28", tage: [1, 2, 3, 4, 5] },
+      { art: "Papiertonne", wochen: 4, woche: "2027-01-04", tage: [1, 2, 3, 4, 5] },
+      { art: "Gelber Sack oder Gelbe Tonne", wochen: 2, woche: "2026-12-28", tage: [1, 2, 3, 4, 5] },
     ],
+    verschoben: {
+      "2027-01-01": "2027-01-02", // Neujahr
+      "2027-03-22": "2027-03-20", "2027-03-23": "2027-03-22", "2027-03-24": "2027-03-23", "2027-03-25": "2027-03-24", "2027-03-26": "2027-03-25", // Karfreitag
+      "2027-03-29": "2027-03-30", "2027-03-30": "2027-03-31", "2027-03-31": "2027-04-01", "2027-04-01": "2027-04-02", "2027-04-02": "2027-04-03", // Ostermontag
+      "2027-05-06": "2027-05-07", "2027-05-07": "2027-05-08", // Christi Himmelfahrt
+      "2027-05-17": "2027-05-18", "2027-05-18": "2027-05-19", "2027-05-19": "2027-05-20", "2027-05-20": "2027-05-21", "2027-05-21": "2027-05-22", // Pfingstmontag
+      "2027-05-27": "2027-05-28", "2027-05-28": "2027-05-29", // Fronleichnam
+      "2027-06-07": "2027-06-05", "2027-06-08": "2027-06-07", "2027-06-09": "2027-06-08", "2027-06-10": "2027-06-09", "2027-06-11": "2027-06-10", // Betriebsausflug
+      "2027-11-01": "2027-11-02", "2027-11-02": "2027-11-03", "2027-11-03": "2027-11-04", "2027-11-04": "2027-11-05", "2027-11-05": "2027-11-06", // Allerheiligen
+    },
   },
   {
-    id: "papiercontainer-mo-28", ort: "Ibbenbüren", art: "Papiercontainer", wochentag: 1, wochen: 4,
+    ort: "Ibbenbüren", jahr: 2027,
     quelle: { titel: "Abfallkalender Containerabfuhr 2027, Stadt Ibbenbüren", url: "https://www.ibbenbueren.de/media/custom/3030_10270_1.PDF?1795534979" },
-    verschoben: {"2027-03-30": "2027-03-29"},
-    termine: [
-      "2027-01-04", "2027-02-01", "2027-03-01", "2027-03-30", "2027-04-26", "2027-05-24", "2027-06-21",
-      "2027-07-19", "2027-08-16", "2027-09-13", "2027-10-11", "2027-11-08", "2027-12-06",
+    touren: [
+      { art: "Papiercontainer", wochen: 2, woche: "2027-01-04", tage: [1, 2] },
+      { art: "Papiercontainer", wochen: 4, woche: "2027-01-04", tage: [1, 2] },
     ],
+    verschoben: { "2027-03-29": "2027-03-30" }, // Ostermontag, die Dienstagstour bleibt
   },
   {
-    id: "papiercontainer-di-14", ort: "Ibbenbüren", art: "Papiercontainer", wochentag: 2, wochen: 2,
-    quelle: { titel: "Abfallkalender Containerabfuhr 2027, Stadt Ibbenbüren", url: "https://www.ibbenbueren.de/media/custom/3030_10270_1.PDF?1795534979" },
-    verschoben: {},
-    termine: [
-      "2027-01-05", "2027-01-19", "2027-02-02", "2027-02-16", "2027-03-02", "2027-03-16", "2027-03-30",
-      "2027-04-13", "2027-04-27", "2027-05-11", "2027-05-25", "2027-06-08", "2027-06-22", "2027-07-06",
-      "2027-07-20", "2027-08-03", "2027-08-17", "2027-08-31", "2027-09-14", "2027-09-28", "2027-10-12",
-      "2027-10-26", "2027-11-09", "2027-11-23", "2027-12-07", "2027-12-21",
+    ort: "Ladbergen", jahr: 2027,
+    quelle: { titel: "Entsorgungskalender 2027, Gemeinde Ladbergen", url: "https://www.ladbergen.de/rathaus/abfallkalender/ladbergen-2027.pdf" },
+    touren: [
+      { art: "Restmüll", wochen: 4, woche: "2026-12-28", tage: [5] },
+      { art: "Biotonne", wochen: 2, woche: "2027-01-04", tage: [5] },
+      { art: "Papiertonne", wochen: 4, woche: "2027-01-11", tage: [5] },
+      { art: "Gelber Sack oder Gelbe Tonne", wochen: 2, woche: "2027-01-04", tage: [1] },
     ],
+    verschoben: {
+      "2027-01-01": "2027-01-02", "2027-03-26": "2027-03-25", "2027-03-29": "2027-03-30", "2027-04-02": "2027-04-03",
+      "2027-05-07": "2027-05-08", "2027-05-21": "2027-05-22", "2027-05-28": "2027-05-29", "2027-11-05": "2027-11-06",
+    },
   },
   {
-    id: "papiercontainer-di-28", ort: "Ibbenbüren", art: "Papiercontainer", wochentag: 2, wochen: 4,
-    quelle: { titel: "Abfallkalender Containerabfuhr 2027, Stadt Ibbenbüren", url: "https://www.ibbenbueren.de/media/custom/3030_10270_1.PDF?1795534979" },
-    verschoben: {},
-    termine: [
-      "2027-01-05", "2027-02-02", "2027-03-02", "2027-03-30", "2027-04-27", "2027-05-25", "2027-06-22",
-      "2027-07-20", "2027-08-17", "2027-09-14", "2027-10-12", "2027-11-09", "2027-12-07",
+    ort: "Hopsten", jahr: 2027,
+    quelle: { titel: "Entsorgungskalender 2027, Gemeinde Hopsten", url: "https://www.hopsten.de/aktuelles/entsorgungskalender-2027/entsorgungskalender-2027.pdf?cid=t9m" },
+    bezirke: { titel: "Straßenverzeichnis von Hopsten", url: "https://www.hopsten.de/aktuelles/entsorgungskalender-2027/strassenverzeichnis-2027.pdf?cid=t9j" },
+    touren: [
+      { art: "Restmüll", wochen: 4, woche: "2027-01-04", tage: [3] },
+      { art: "Biotonne", wochen: 2, woche: "2027-01-11", tage: [1] },
+      { art: "Papiertonne", wochen: 4, woche: "2027-01-18", tage: [3] },
+      { art: "Gelber Sack oder Gelbe Tonne", bezirk: "Bezirk 1", wochen: 4, woche: "2027-01-25", tage: [2] },
+      { art: "Gelber Sack oder Gelbe Tonne", bezirk: "Bezirk 2", wochen: 4, woche: "2027-01-11", tage: [2] },
     ],
+    verschoben: {
+      "2027-03-22": "2027-03-20", "2027-03-23": "2027-03-22", "2027-03-31": "2027-04-01",
+      "2027-05-17": "2027-05-18", "2027-05-18": "2027-05-19", "2027-11-01": "2027-11-02", "2027-11-02": "2027-11-03",
+    },
   },
 ];

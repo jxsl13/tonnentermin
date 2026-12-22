@@ -1,6 +1,7 @@
-import { ORTE, PLAENE, RECHT } from "./daten.js";
-import { berechne, feiertag, heute, plus, schreibeICS, wochentag } from "./logik.js";
+import { KALENDER, ORTE } from "./daten.js";
+import { berechne, feiertag, heute, plaeneAus, plus, schreibeICS, wochentag } from "./logik.js";
 
+const PLAENE = plaeneAus(KALENDER);
 const $ = (id) => document.getElementById(id);
 const WOCHENTAGE = ["", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag"];
 const MONATE = ["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"];
@@ -62,7 +63,7 @@ function knopf(text, klein, tun, { icon, still, gewaehlt } = {}) {
 /* Welche Pläne der Stadt passen noch zu den bisherigen Antworten? */
 const stadtplaene = () => PLAENE.filter((p) => p.ort === ort.name && p.art === neu.art
   && p.termine.at(-1) > HEUTE
-  && (!neu.tag || p.wochentag === neu.tag) && (!neu.wochen || p.wochen === neu.wochen));
+  && (!neu.tag || p.wochentag === neu.tag) && (!neu.wochen || p.wochen === neu.wochen) && (!neu.bezirk || p.bezirk === neu.bezirk));
 
 function antworte(aenderung) {
   Object.assign(neu, aenderung);
@@ -72,7 +73,7 @@ function antworte(aenderung) {
 /* Ändern verwirft diese Antwort und alle folgenden, denn die hängen davon ab. */
 function zurueck(feld) {
   if (feld === "ort") { ort = null; tonnen = []; neu = {}; }
-  const folge = ["art", "tag", "wochen", "start"];
+  const folge = ["art", "tag", "wochen", "bezirk", "start"];
   for (const f of folge.slice(Math.max(0, folge.indexOf(feld)))) delete neu[f];
   delete neu.ergebnis;
   neu.wahl = {};
@@ -109,7 +110,10 @@ function naechsterSchritt() {
     neu.wochen = w[0];
   }
   if (plan.length) {
-    const p = stadtplaene()[0];
+    const passend = stadtplaene();
+    if (passend.length > 1) return frage("In welchem Abfuhrbezirk wohnst du?", "", passend.map((p) =>
+      knopf(p.bezirk, `nächste Abfuhr: ${lang(p.termine.find((t) => t > HEUTE))}`, () => antworte({ bezirk: p.bezirk }))), true);
+    const p = passend[0];
     neu.ergebnis = { ...p, konflikte: [] };
     neu.plan = p;
     return uebernehmen();
@@ -141,9 +145,12 @@ function frage(titel, text, knoepfe, mitHilfe, zwei) {
 }
 function hilfe() {
   const tel = ort.telefon;
-  return el("p", { className: "hilfe" }, "Du weißt es nicht? Ruf die Abfallberatung ", ort.name, " an: ",
-    el("a", { href: "tel:" + tel.replace(/[^\d]/g, "") }, tel),
-    /container/i.test(neu.art) ? "." : el("span", {}, ". Oder schau im ", el("a", { href: "https://www.egst.de/de/abfallabholung/", target: "_blank", rel: "noopener" }, "Abfuhrkalender der EGST"), " nach."));
+  const link = (l) => el("a", { href: l.url, target: "_blank", rel: "noopener" }, l.titel);
+  const [plan] = stadtplaene();
+  const nachschlagen = plan ? [plan.bezirke ?? plan.quelle]
+    : /container/i.test(neu.art) ? [] : [{ titel: "Abfuhrkalender der EGST", url: "https://www.egst.de/de/abfallabholung/" }];
+  return el("p", { className: "hilfe" }, "Du weißt es nicht? ", ...nachschlagen.flatMap((l) => ["Schau hier nach: ", link(l), ". Oder r"]), nachschlagen.length ? "" : "R", "uf die Abfallberatung ", ort.name, " an: ",
+    el("a", { href: "tel:" + tel.replace(/[^\d]/g, "") }, tel), ".");
 }
 
 const frageOrt = () => frage("Wo wohnst du?", "", ORTE.map((o) => knopf(o.name, "", () => { ort = o; weiter(true); })), false, true);
@@ -158,13 +165,20 @@ function frageArt() {
 
 function frageFeiertag(k, anzahl) {
   const w = (wert) => () => { neu.wahl[k.tag] = wert; weiter(true); };
-  return frage(`${lang(k.tag)}, ist ${k.feiertag}. Wann kommt die Müllabfuhr stattdessen?`,
-    anzahl > 1 ? `Noch ${anzahl} Fragen zu Feiertagen.` : "Das ist die letzte Frage zu Feiertagen.", [
-    knopf(lang(k.frueher), "vorher", w("frueher")),
-    knopf(lang(k.spaeter), "danach", w("spaeter")),
+  const selbst = k.tag === k.feiertagAm;
+  const knoepfe = [
+    selbst ? null : knopf(lang(k.tag), "wie immer", w("bleibt")),
+    knopf(lang(k.frueher), "früher", w("frueher")),
+    knopf(lang(k.spaeter), "später", w("spaeter")),
     knopf("Sie fällt aus", "", w("entfaellt")),
     knopf("Weiß ich nicht", "Dann erinnern wir dich früh genug, den Tag zu prüfen.", w("unklar"), { still: true }),
-  ], true);
+    anzahl > 1 ? knopf("Weiß ich bei keinem Feiertag", `Die übrigen ${anzahl - 1} Fragen überspringen.`, () => {
+      for (const o of neu.ergebnis.konflikte) if (!o.wahl) neu.wahl[o.tag] = "unklar";
+      weiter(true);
+    }, { still: true }) : null,
+  ].filter(Boolean);
+  return frage(selbst ? `${lang(k.tag)}, ist ${k.feiertag}. Wann kommt die Müllabfuhr stattdessen?` : `${k.feiertag} ist am ${lang(k.feiertagAm)}. Wann kommt die Müllabfuhr in dieser Woche?`,
+    anzahl > 1 ? `Noch ${anzahl} Fragen zu Feiertagen. Die Tage stehen im Kalender deiner Stadt oder Gemeinde.` : "Das ist die letzte Frage zu Feiertagen.", knoepfe, true);
 }
 
 function uebernehmen() {
@@ -176,18 +190,18 @@ function uebernehmen() {
 function ergebnis() {
   if (!tonnen.length) { neu = {}; return frageArt(); }
   const liste = el("ul", { className: "tonnen" }, ...tonnen.map((t) => {
-    const li = el("li", {}, el("span", {}, t.art, el("small", {}, `${WOCHENTAGE[t.tag]}, ${RHYTHMEN[t.wochen].replace(/^./, (b) => b.toLowerCase())}`)),
+    const li = el("li", {}, el("span", {}, t.art, el("small", {}, `${t.bezirk ? t.bezirk + ", " : ""}${WOCHENTAGE[t.tag]}, ${RHYTHMEN[t.wochen].replace(/^./, (b) => b.toLowerCase())}`)),
       el("button", { type: "button", onclick: () => { tonnen = tonnen.filter((x) => x !== t); weiter(true); }, ariaLabel: `${t.art} entfernen` }, "Entfernen"));
     li.style.setProperty("--farbe", farbvar(art(t.art).farbe));
     return li;
   }));
-  const wochen = tonnen.flatMap((t) => t.ergebnis.konflikte.filter((k) => k.tag !== k.feiertagAm && k.tag >= HEUTE));
+  const offen = tonnen.flatMap((t) => (t.ergebnis.pruefen ?? []).filter((d) => d >= HEUTE)).length;
   const teile = [el("h2", {}, geladen ? "Heruntergeladen" : "Fertig, das sind deine Tonnen"),
     geladen ? el("p", {}, "Öffne die Datei und bestätige, dass die Termine in deinen Kalender sollen.") : null, liste];
   if (tonnen.length < ARTEN.length) teile.push(el("div", { className: "knoepfe" }, knopf("Noch eine Tonne hinzufügen", "", () => { neu = {}; weiter(true); }, { still: true })));
   teile.push(el("h3", {}, "Wann sollen wir dich erinnern?"),
     el("div", { className: "knoepfe zwei" }, ...ERINNERUNGEN.map((e) => knopf(e.text, e.klein, () => { erinnerung = e; weiter(); }, { gewaehlt: e === erinnerung }))));
-  if (wochen.length) teile.push(el("p", { className: "hilfe" }, `Achtung: ${wochen.length === 1 ? "Eine Abfuhr liegt" : `${wochen.length} Abfuhren liegen`} in einer Woche mit Feiertag und ${wochen.length === 1 ? "kann" : "können"} sich verschieben. Im Jahresplan ${wochen.length === 1 ? "ist der Tag" : "sind die Tage"} gestrichelt umrandet.`));
+  if (offen) teile.push(el("p", { className: "hilfe" }, `${offen === 1 ? "Bei einer Abfuhr" : `Bei ${offen} Abfuhren`} in Feiertagswochen steht der Tag noch nicht fest. ${offen === 1 ? "Sie ist" : "Sie sind"} im Jahresplan gestrichelt umrandet, und du bekommst rechtzeitig einen Hinweis.`));
   const laden = knopf(geladen ? "Noch einmal herunterladen" : "In meinen Kalender übernehmen", "", herunterladen);
   laden.classList.add("haupt");
   teile.push(laden);
@@ -227,6 +241,7 @@ function zeigeAntworten() {
     if (neu.art) zeilen.push(["art", "Tonne", neu.art]);
     if (neu.tag) zeilen.push(["tag", "Tag", WOCHENTAGE[neu.tag]]);
     if (neu.wochen) zeilen.push(["wochen", "Rhythmus", RHYTHMEN[neu.wochen]]);
+    if (neu.bezirk) zeilen.push(["bezirk", "Bezirk", neu.bezirk]);
     if (neu.start && neu.wochen > 1) zeilen.push(["start", "Nächste", datum(neu.start, { day: "numeric", month: "long" })]);
   }
   $("antworten").replaceChildren(...zeilen.map(([feld, was, wert]) => el("div", {}, el("button", { type: "button", onclick: () => zurueck(feld) },
@@ -239,7 +254,6 @@ function zeichne() {
   const tage = new Map(), unsicher = new Set(), verschoben = new Map();
   for (const t of alle) {
     for (const d of t.ergebnis.termine) if (d >= HEUTE) tage.set(d, [...(tage.get(d) ?? []), t]);
-    for (const k of t.ergebnis.konflikte) if (k.tag !== k.feiertagAm) unsicher.add(k.tag);
     for (const d of t.ergebnis.pruefen ?? []) unsicher.add(d);
     for (const [d, alt] of Object.entries(t.ergebnis.verschoben ?? {})) verschoben.set(d, alt);
   }
@@ -271,7 +285,7 @@ function zeichne() {
         }
         let text = hier.map((t) => t.art).join(", ");
         if (verschoben.has(iso)) text += `, verschoben vom ${datum(verschoben.get(iso), { day: "numeric", month: "long" })}`;
-        if (unsicher.has(iso)) { text += ", Feiertagswoche, Tag prüfen"; z.classList.add("verschoben"); }
+        if (unsicher.has(iso)) { text += ", Feiertagswoche: Tag prüfen"; z.classList.add("verschoben"); }
         z.title = text;
         z.setAttribute("role", "img");
         z.setAttribute("aria-label", `${datum(iso, { day: "numeric", month: "long" })}: ${text}`);
@@ -285,11 +299,10 @@ function zeichne() {
     p.style.setProperty("--farbe", farbvar(art(t.art).farbe));
     return el("li", {}, p, t.art);
   });
-  if (folge.some((d) => unsicher.has(d))) legende.push(el("li", {}, el("span", { className: "ring" }), "Feiertagswoche, Tag prüfen"));
+  if (folge.some((d) => unsicher.has(d))) legende.push(el("li", {}, el("span", { className: "ring" }), "Feiertagswoche: Tag prüfen"));
   $("legende").replaceChildren(...legende);
-  const q = tonnen.find((t) => t.plan)?.plan.quelle;
-  $("quelle").replaceChildren(...(q ? ["Quelle für den Papiercontainer: ", el("a", { href: q.url, rel: "noopener" }, q.titel), "."] : []));
+  const quellen = new Map(tonnen.filter((t) => t.plan).map((t) => [t.plan.quelle.url, t.plan.quelle]));
+  $("quelle").replaceChildren(...(quellen.size ? ["Quelle: ", ...[...quellen.values()].flatMap((q, i) => [i ? " und " : "", el("a", { href: q.url, rel: "noopener" }, q.titel)]), "."] : []));
 }
 
-$("recht").replaceChildren(...[["Impressum", RECHT.impressum], ["Datenschutz", RECHT.datenschutz]].filter(([, u]) => u).map(([t, u]) => el("a", { href: u }, t)));
 weiter();

@@ -57,8 +57,8 @@ export const ende = (start) => `${+start.slice(0, 4) + (start.slice(5, 7) === "1
 
 /**
  * Rechnet alle Abfuhrtage aus. wahl ordnet Tagen in Feiertagswochen eine Antwort zu:
- * bleibt, frueher, spaeter, entfaellt oder unklar. Liegt die Abfuhr auf dem Feiertag
- * selbst und fehlt die Antwort, bleibt wahl im Konflikt leer: Die Seite muss fragen.
+ * bleibt, frueher, spaeter, entfaellt oder unklar. Fehlt sie, bleibt wahl leer und die
+ * Seite muss fragen: Kommunen verschieben auch Tage, die vor dem Feiertag liegen.
  */
 export function berechne({ start, wochen, wahl = {} }) {
   const termine = new Set(), verschoben = {}, pruefen = [], konflikte = [];
@@ -66,7 +66,7 @@ export function berechne({ start, wochen, wahl = {} }) {
     let ziel = tag;
     const k = konfliktAm(tag);
     if (k) {
-      k.wahl = wahl[tag] ?? (k.feiertagAm === tag ? "" : "bleibt");
+      k.wahl = wahl[tag] ?? "";
       konflikte.push(k);
       if (k.wahl === "entfaellt") continue;
       if (k.wahl === "frueher") ziel = k.frueher;
@@ -82,6 +82,23 @@ export function berechne({ start, wochen, wahl = {} }) {
     termine.add(ziel);
   }
   return { termine: [...termine].sort(), verschoben, pruefen, konflikte };
+}
+
+/** Macht aus dem Kalender einer Kommune je Tour und Wochentag einen fertigen Plan. */
+export function plaeneAus(kalender) {
+  return kalender.flatMap((k) => k.touren.flatMap((t) => t.tage.map((tag) => {
+    const termine = [], verschoben = {};
+    for (let d = plus(t.woche, tag - 1); d <= `${k.jahr}-12-31`; d = plus(d, 7 * t.wochen)) {
+      if (d < `${k.jahr}-01-01`) continue;
+      const ziel = k.verschoben[d] ?? d;
+      if (ziel !== d) verschoben[ziel] = d;
+      termine.push(ziel);
+    }
+    return {
+      id: [k.jahr, t.art, t.bezirk, tag, t.wochen].filter(Boolean).join(" "), ort: k.ort, art: t.art, bezirk: t.bezirk,
+      wochentag: tag, wochen: t.wochen, termine, verschoben, quelle: k.quelle, bezirke: k.bezirke,
+    };
+  })));
 }
 
 /**

@@ -66,7 +66,6 @@ a{color:var(--griff)}
 
 footer{max-width:80rem;margin:0 auto;padding:0 1.5rem 2.5rem;color:var(--leise);font-size:.95rem}
 footer p{margin:.25rem 0}
-#recht a+a{margin-left:1rem}
 @media (max-width:58rem){
   .seite{grid-template-columns:minmax(0,1fr);gap:2rem;padding:1.25rem 1rem 1rem}
   h1{font-size:1.75rem}

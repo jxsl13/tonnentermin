@@ -9,8 +9,6 @@ Für die 24 Orte im Kreis Steinfurt. Eine statische Seite ohne Server, Build und
 2. Settings, Pages, "Deploy from a branch": Branch `main`, Ordner `/docs`.
 3. Nach kurzer Zeit läuft die Seite unter `https://<name>.github.io/<repository>/`.
 
-Vorher in `docs/daten.js` unter `RECHT` die Adressen von Impressum und Datenschutzerklärung eintragen.
-
 ## Lokal ausprobieren
 
 ```sh
@@ -24,7 +22,7 @@ npm test    # braucht Node 20 oder neuer
 
 | Datei | Inhalt |
 |---|---|
-| `docs/daten.js` | Orte, Telefonnummern, Pläne der Städte, rechtliche Links |
+| `docs/daten.js` | Orte, Telefonnummern, Kalender der Kommunen mit allen Verschiebungen |
 | `docs/logik.js` | Feiertage in NRW, Abfuhrtage, Serien, Kalenderdatei |
 | `docs/app.js` | Abfrage und Jahresplan |
 | `test/` | Tests für Daten und Logik |
@@ -32,14 +30,26 @@ npm test    # braucht Node 20 oder neuer
 ## Regeln
 
 - Jeder Schritt zeigt nur, was zu den bisherigen Antworten passt. Schritte mit nur einer Möglichkeit entfallen.
-- Fällt die Abfuhr auf einen Feiertag, fragt die Seite nach. "Weiß ich nicht" legt einen Hinweis auf den frühesten möglichen Tag.
-- Andere Abfuhren in Feiertagswochen bleiben am normalen Tag und sind im Jahresplan markiert.
+- Liegt der Kalender der Kommune vor, sind alle Verschiebungen enthalten, und es bleibt höchstens die Frage nach Wochentag, Rhythmus oder Bezirk.
+- Sonst fragt die Seite in jeder Woche mit Feiertag nach. Sie rät nie, denn Kommunen verschieben unterschiedlich, auch Tage vor dem Feiertag. "Weiß ich nicht" legt einen Hinweis auf den frühesten möglichen Tag.
 - Serien laufen bis Jahresende, bei Beginn im Dezember bis Ende des Folgejahres.
 - Vergangene Tage kommen nicht in die Datei.
 
-## Jährliche Pflege
+## Stand der Kalender 2027
 
-Neue Pläne in `docs/daten.js` unter `PLAENE` eintragen, danach `npm test`. Bisher enthalten: Papiercontainer Ibbenbüren 2027.
-Ist ein Plan abgelaufen, fragt die Seite von selbst nach Tag, Rhythmus und nächster Abfuhr.
+| Kommune | Stand |
+|---|---|
+| Ibbenbüren | vollständig: vier Tonnen, Papiercontainer |
+| Ladbergen | vollständig: vier Tonnen |
+| Hopsten | vollständig: vier Tonnen, Gelbe Tonne nach Bezirk |
+| alle anderen 21 | noch offen, die Seite fragt nach |
+
+## Kalender ergänzen
+
+1. In `docs/daten.js` einen Eintrag unter `KALENDER` anlegen: Touren mit Montag der ersten Woche, Rhythmus und Wochentagen, dazu jede Verschiebung als regulärer Tag zu tatsächlichem Tag.
+2. In `test/logik.test.js` die Tage so abschreiben, wie sie im PDF markiert sind. Der Test vergleicht beide Wege.
+3. `npm test`
+
+Ist ein Kalender abgelaufen, fragt die Seite von selbst wieder nach.
 
 Schrift: Overpass, SIL Open Font License (`docs/fonts/OFL.txt`).
