@@ -1,5 +1,5 @@
 import { KALENDER, ORTE } from "./daten.js";
-import { berechne, feiertag, heute, plaeneAus, plus, schreibeICS, wochentag } from "./logik.js";
+import { berechne, feiertag, heute, plaeneAus, plus, schreibeICS, werktage, wochentag } from "./logik.js";
 
 const PLAENE = plaeneAus(KALENDER);
 const $ = (id) => document.getElementById(id);
@@ -76,6 +76,7 @@ function zurueck(feld) {
   const folge = ["art", "tag", "wochen", "bezirk", "start"];
   for (const f of folge.slice(Math.max(0, folge.indexOf(feld)))) delete neu[f];
   delete neu.ergebnis;
+  delete neu.andererTag;
   neu.wahl = {};
   neu.fertig = false;
   weiter(true);
@@ -111,7 +112,7 @@ function naechsterSchritt() {
   }
   if (plan.length) {
     const passend = stadtplaene();
-    if (passend.length > 1) return frage("In welchem Abfuhrbezirk wohnst du?", "", passend.map((p) =>
+    if (passend.length > 1) return frage("In welchem Bezirk oder Ortsteil wohnst du?", "", passend.map((p) =>
       knopf(p.bezirk, `nächste Abfuhr: ${lang(p.termine.find((t) => t > HEUTE))}`, () => antworte({ bezirk: p.bezirk }))), true);
     const p = passend[0];
     neu.ergebnis = { ...p, konflikte: [] };
@@ -164,12 +165,18 @@ function frageArt() {
 }
 
 function frageFeiertag(k, anzahl) {
-  const w = (wert) => () => { neu.wahl[k.tag] = wert; weiter(true); };
-  const selbst = k.tag === k.feiertagAm;
+  const w = (wert) => () => { neu.wahl[k.tag] = wert; neu.andererTag = false; weiter(true); };
+  if (neu.andererTag) return frage(`An welchem Tag kommt die Müllabfuhr statt am ${lang(k.tag)}?`, "", [
+    ...werktage(plus(k.tag, -7), plus(k.tag, 7)).filter((t) => t !== k.tag).map((t) => knopf(lang(t), "", w(t))),
+    knopf("Zurück", "", () => { neu.andererTag = false; weiter(true); }, { still: true }),
+  ], true);
+  // Rosenmontag ist kein Feiertag, dort kann die Abfuhr wie immer kommen.
+  const selbst = k.tag === k.feiertagAm && Boolean(feiertag(k.tag));
   const knoepfe = [
     selbst ? null : knopf(lang(k.tag), "wie immer", w("bleibt")),
     knopf(lang(k.frueher), "früher", w("frueher")),
     knopf(lang(k.spaeter), "später", w("spaeter")),
+    knopf("An einem anderen Tag", "", () => { neu.andererTag = true; weiter(true); }),
     knopf("Sie fällt aus", "", w("entfaellt")),
     knopf("Weiß ich nicht", "Dann erinnern wir dich früh genug, den Tag zu prüfen.", w("unklar"), { still: true }),
     anzahl > 1 ? knopf("Weiß ich bei keinem Feiertag", `Die übrigen ${anzahl - 1} Fragen überspringen.`, () => {

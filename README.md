@@ -31,7 +31,7 @@ npm test    # braucht Node 20 oder neuer
 
 - Jeder Schritt zeigt nur, was zu den bisherigen Antworten passt. Schritte mit nur einer Möglichkeit entfallen.
 - Liegt der Kalender der Kommune vor, sind alle Verschiebungen enthalten, und es bleibt höchstens die Frage nach Wochentag, Rhythmus oder Bezirk.
-- Sonst fragt die Seite in jeder Woche mit Feiertag nach. Sie rät nie, denn Kommunen verschieben unterschiedlich, auch Tage vor dem Feiertag. "Weiß ich nicht" legt einen Hinweis auf den frühesten möglichen Tag.
+- Sonst fragt die Seite in jeder Woche mit Feiertag und in der Woche von Rosenmontag nach. Sie rät nie, denn Kommunen verschieben unterschiedlich, auch Tage vor dem Feiertag. "Weiß ich nicht" legt einen Hinweis auf den frühesten möglichen Tag.
 - Serien laufen bis Jahresende, bei Beginn im Dezember bis Ende des Folgejahres.
 - Vergangene Tage kommen nicht in die Datei.
 
@@ -39,10 +39,23 @@ npm test    # braucht Node 20 oder neuer
 
 | Kommune | Stand |
 |---|---|
-| Ibbenbüren | vollständig: vier Tonnen, Papiercontainer |
-| Ladbergen | vollständig: vier Tonnen |
-| Hopsten | vollständig: vier Tonnen, Gelbe Tonne nach Bezirk |
-| alle anderen 21 | noch offen, die Seite fragt nach |
+| Emsdetten | vollständig, 9 Bezirke, auch wegen Rosenmontag verschoben |
+| Hopsten | vollständig, Gelbe Tonne nach Bezirk |
+| Ibbenbüren | vollständig, dazu Papiercontainer, auch wegen Betriebsausflug verschoben |
+| Ladbergen | vollständig |
+| Lengerich | vollständig, 6 Abfuhrgebiete |
+| Lotte | vollständig, Gelber Sack nach Ortsteil |
+| Steinfurt | vollständig, 10 Bezirke, Karfreitag eine Woche vorgezogen |
+| Tecklenburg | vollständig |
+| Hörstel, Metelen, Neuenkirchen, Recke, Saerbeck | Kalender 2027 liegt nur als Datei-Download vor, noch nicht übertragen |
+| Mettingen | Kalender 2027 angekündigt, noch nicht übertragen |
+| Ochtrup | Abfallplaner 2027 nennt Bezirke und Rhythmus, aber keine Termine |
+| Horstmar, Lienen, Westerkappeln, Wettringen | nur 2026 verlinkt (22.12.2026) |
+| Altenberge, Laer, Nordwalde | kein Kalender 2027 gefunden (22.12.2026) |
+| Greven | Termine 2027 laut EGST noch nicht geliefert |
+| Rheine | kein gedruckter Kalender, Termine nur je Straße |
+
+Für Orte ohne übertragenen Kalender fragt die Seite nach.
 
 ## Kalender ergänzen
 

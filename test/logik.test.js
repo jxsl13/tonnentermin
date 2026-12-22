@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { KALENDER, ORTE } from "../docs/daten.js";
-import { berechne, erkenneSerie, feiertag, heute, plaeneAus, schreibeICS, trigger, wochentag } from "../docs/logik.js";
+import { berechne, erkenneSerie, feiertag, heute, plaeneAus, plus, schreibeICS, trigger, werktage, wochentag } from "../docs/logik.js";
 
 const PLAENE = plaeneAus(KALENDER);
 const plan = (ort, art, wochentag, wochen, bezirk) => PLAENE.find((p) => p.ort === ort && p.art === art && p.wochentag === wochentag && p.wochen === wochen && p.bezirk === bezirk);
@@ -56,11 +56,102 @@ test("Ibbenbüren entspricht dem PDF", () => {
   vergleiche(plan("Ibbenbüren", "Papiercontainer", 2, 4), "5 | 2 | 2 30 | 27 | 25 | 22 | 20 | 17 | 14 | 12 | 9 | 7");
 });
 
-test("Früher und später decken jede abgelesene Verschiebung ab", () => {
+test("Lengerich entspricht dem PDF", () => {
+  const L = (...a) => plan("Lengerich", ...a);
+  // Abfuhrgebiete 1 und 2 haben denselben Kalender
+  vergleiche(L("Restmüll", 4, 4, "Abfuhrgebiet 1 oder 2"), "14 | 11 | 11 | 8 | 7 | 3 | 1 29 | 26 | 23 | 21 | 18 | 16");
+  vergleiche(L("Biotonne", 3, 2), "13 27 | 10 24 | 10 23 | 7 21 | 5 20 | 2 16 30 | 14 28 | 11 25 | 8 22 | 6 20 | 4 17 | 1 15 29");
+  vergleiche(L("Papiertonne", 4, 4), "28 | 25 | 24 | 22 | 21 | 17 | 15 | 12 | 9 | 7 | 5 | 2 30");
+  vergleiche(L(GELB, 2, 4), "5 | 2 | 2 31 | 27 | 25 | 22 | 20 | 17 | 14 | 12 | 9 | 7");
+  // Abfuhrgebiet 3
+  vergleiche(L("Restmüll", 4, 4, "Abfuhrgebiet 3"), "7 | 4 | 4 | 2 29 | 28 | 24 | 22 | 19 | 16 | 14 | 11 | 9");
+  vergleiche(L("Biotonne", 1, 2), "4 18 | 1 15 | 1 15 30 | 12 26 | 10 24 | 7 21 | 5 19 | 2 16 30 | 13 27 | 11 25 | 8 22 | 6 20");
+  vergleiche(L("Papiertonne", 1, 4), "25 | 22 | 20 | 19 | 18 | 14 | 12 | 9 | 6 | 4 | 2 29 | 27");
+  vergleiche(L(GELB, 5, 4), "8 | 5 | 5 | 3 30 | 29 | 25 | 23 | 20 | 17 | 15 | 12 | 10");
+  // Restmüll in den Abfuhrgebieten 4, 5 und 6
+  vergleiche(L("Restmüll", 1, 4), "11 | 8 | 8 | 5 | 3 31 | 28 | 26 | 23 | 20 | 18 | 15 | 13");
+  vergleiche(L("Restmüll", 5, 4), "2 29 | 26 | 25 | 23 | 22 | 18 | 16 | 13 | 10 | 8 | 6 | 3 31");
+  vergleiche(L("Restmüll", 3, 4), "27 | 24 | 23 | 21 | 20 | 16 | 14 | 11 | 8 | 6 | 4 | 1 29");
+});
+
+test("Emsdetten entspricht dem PDF", () => {
+  // Je Bezirk: Tage mit pinkem Punkt (Restmüll alle 4 Wochen) und mit blauem Punkt (Papier).
+  const gelesen = {
+    "Bezirk 1": [1, "4 | 1 | 1 30 | 26 | 24 | 21 | 19 | 16 | 13 | 11 | 8 | 6", "18 | 15 | 15 | 12 | 10 | 7 | 5 | 2 30 | 27 | 25 | 22 | 20"],
+    "Bezirk 2": [2, "5 | 2 | 2 31 | 27 | 25 | 22 | 20 | 17 | 14 | 12 | 9 | 7", "19 | 16 | 16 | 13 | 11 | 8 | 6 | 3 31 | 28 | 26 | 23 | 21"],
+    "Bezirk 3": [3, "6 | 3 | 3 | 1 28 | 26 | 23 | 21 | 18 | 15 | 13 | 10 | 8", "20 | 17 | 17 | 14 | 12 | 9 | 7 | 4 | 1 29 | 27 | 24 | 22"],
+    "Bezirk 4": [4, "7 | 4 | 4 | 2 29 | 28 | 24 | 22 | 19 | 16 | 14 | 11 | 9", "21 | 18 | 18 | 15 | 13 | 10 | 8 | 5 | 2 30 | 28 | 25 | 23"],
+    "Bezirk 5": [1, "11 | 9 | 8 | 5 | 3 31 | 28 | 26 | 23 | 20 | 18 | 15 | 13", "25 | 22 | 22 | 19 | 18 | 14 | 12 | 9 | 6 | 4 | 2 29 | 27"],
+    "Bezirk 6": [2, "12 | 10 | 9 | 6 | 4 | 1 29 | 27 | 24 | 21 | 19 | 16 | 14", "26 | 23 | 23 | 20 | 19 | 15 | 13 | 10 | 7 | 5 | 3 30 | 28"],
+    "Bezirk 7 oder 9": [3, "13 | 11 | 10 | 7 | 5 | 2 30 | 28 | 25 | 22 | 20 | 17 | 15", "27 | 24 | 24 | 21 | 20 | 16 | 14 | 11 | 8 | 6 | 4 | 1 29"],
+    "Bezirk 8": [4, "14 | 12 | 11 | 8 | 7 | 3 | 1 29 | 26 | 23 | 21 | 18 | 16", "28 | 25 | 25 | 22 | 21 | 17 | 15 | 12 | 9 | 7 | 5 | 2 30"],
+  };
+  for (const [bezirk, [tag, pink, blau]] of Object.entries(gelesen)) {
+    vergleiche(plan("Emsdetten", "Restmüll", tag, 4, bezirk), pink);
+    vergleiche(plan("Emsdetten", "Papiertonne", tag, 4, bezirk), blau);
+    // Grau/braun und gelb stehen an jedem Tag mit pinkem oder blauem Punkt.
+    const alle = [...abgelesen(pink), ...abgelesen(blau)].sort();
+    for (const art of ["Restmüll", "Biotonne", GELB]) assert.deepEqual(plan("Emsdetten", art, tag, 2, bezirk).termine, alle, `${bezirk} ${art}`);
+  }
+});
+
+test("Tecklenburg entspricht dem PDF", () => {
+  vergleiche(plan("Tecklenburg", "Restmüll", 5, 4), "8 | 5 | 5 | 3 30 | 29 | 25 | 23 | 20 | 17 | 15 | 12 | 10");
+  vergleiche(plan("Tecklenburg", "Biotonne", 5, 2), "2 15 29 | 12 26 | 12 25 | 9 23 | 8 22 | 4 18 | 2 16 30 | 13 27 | 10 24 | 8 22 | 6 19 | 3 17 31");
+  vergleiche(plan("Tecklenburg", "Papiertonne", 5, 4), "22 | 19 | 19 | 16 | 14 | 11 | 9 | 6 | 3 | 1 29 | 26 | 24");
+  vergleiche(plan("Tecklenburg", GELB, 5, 2), "8 22 | 5 19 | 5 19 | 3 16 30 | 14 29 | 11 25 | 9 23 | 6 20 | 3 17 | 1 15 29 | 12 26 | 10 24");
+});
+
+test("Lotte entspricht dem PDF", () => {
+  const L = (...a) => plan("Lotte", ...a);
+  vergleiche(L("Restmüll", 2, 4), "5 | 2 | 2 31 | 27 | 25 | 22 | 20 | 17 | 14 | 12 | 9 | 7");
+  vergleiche(L("Biotonne", 2, 2), "12 26 | 9 23 | 9 22 | 6 20 | 4 19 | 1 15 29 | 13 27 | 10 24 | 7 21 | 5 19 | 3 16 30 | 14 28");
+  vergleiche(L("Papiertonne", 2, 4), "19 | 16 | 16 | 13 | 11 | 8 | 6 | 3 31 | 28 | 26 | 23 | 21");
+  vergleiche(L(GELB, 1, 2, "Wersen, Halen oder Büren (nördlich der L595)"), "4 18 | 1 15 | 1 15 30 | 12 26 | 10 24 | 7 21 | 5 19 | 2 16 30 | 13 27 | 11 25 | 8 22 | 6 20");
+  vergleiche(L(GELB, 1, 2, "Lotte (südlich der L595)"), "11 25 | 8 22 | 8 20 | 5 19 | 3 18 31 | 14 28 | 12 26 | 9 23 | 6 20 | 4 18 | 2 15 29 | 13 27");
+});
+
+test("Steinfurt entspricht dem PDF", () => {
+  const S = (...a) => plan("Steinfurt", ...a);
+  // R1 bis R10, grau: Tage je Bezirkspaar 1/2, 3/4, 5/6, 7/8, 9/10
+  ["11 25 | 8 22 | 8 22 | 5 19 | 3 18 31 | 14 28 | 12 26 | 9 23 | 6 20 | 4 18 | 2 15 29 | 13 27",
+    "12 26 | 9 23 | 9 23 | 6 20 | 4 19 | 1 15 29 | 13 27 | 10 24 | 7 21 | 5 19 | 3 16 30 | 14 28",
+    "13 27 | 10 24 | 10 24 | 7 21 | 5 20 | 2 16 30 | 14 28 | 11 25 | 8 22 | 6 20 | 4 17 | 1 15 29",
+    "14 28 | 11 25 | 11 25 | 8 22 | 7 21 | 3 17 | 1 15 29 | 12 26 | 9 23 | 7 21 | 5 18 | 2 16 30",
+    "2 15 29 | 12 26 | 12 19 | 9 23 | 8 22 | 4 18 | 2 16 30 | 13 27 | 10 24 | 8 22 | 6 19 | 3 17 31",
+  ].forEach((t, i) => vergleiche(S("Restmüll", i + 1, 2), t));
+  // R1 bis R10, pink
+  ["25 | 22 | 22 | 19 | 18 | 14 | 12 | 9 | 6 | 4 | 2 29 | 27", "26 | 23 | 23 | 20 | 19 | 15 | 13 | 10 | 7 | 5 | 3 30 | 28",
+    "27 | 24 | 24 | 21 | 20 | 16 | 14 | 11 | 8 | 6 | 4 | 1 29", "28 | 25 | 25 | 22 | 21 | 17 | 15 | 12 | 9 | 7 | 5 | 2 30",
+    "2 29 | 26 | 19 | 23 | 22 | 18 | 16 | 13 | 10 | 8 | 6 | 3 31",
+  ].forEach((t, i) => vergleiche(S("Restmüll", i + 1, 4), t));
+  // W1 bis W10 und B1 bis B8, Bezirke 9 und 10 haben Bio am Donnerstag
+  ["4 18 | 1 15 | 1 15 30 | 12 26 | 10 24 | 7 21 | 5 19 | 2 16 30 | 13 27 | 11 25 | 8 22 | 6 20",
+    "5 19 | 2 16 | 2 16 31 | 13 27 | 11 25 | 8 22 | 6 20 | 3 17 31 | 14 28 | 12 26 | 9 23 | 7 21",
+    "6 20 | 3 17 | 3 17 | 1 14 28 | 12 26 | 9 23 | 7 21 | 4 18 | 1 15 29 | 13 27 | 10 24 | 8 22",
+    "7 21 | 4 18 | 4 18 | 2 15 29 | 13 28 | 10 24 | 8 22 | 5 19 | 2 16 30 | 14 28 | 11 25 | 9 23",
+    "8 22 | 5 19 | 5 19 | 3 16 30 | 14 29 | 11 25 | 9 23 | 6 20 | 3 17 | 1 15 29 | 12 26 | 10 24",
+  ].forEach((t, i) => { vergleiche(S(GELB, i + 1, 2), t); if (i < 4) vergleiche(S("Biotonne", i + 1, 2), t); });
+  assert.equal(S("Biotonne", 5, 2), undefined);
+  // P1, P3, P5, P7, P9
+  ["4 | 1 | 1 30 | 26 | 24 | 21 | 19 | 16 | 13 | 11 | 8 | 6", "5 | 2 | 2 31 | 27 | 25 | 22 | 20 | 17 | 14 | 12 | 9 | 7",
+    "6 | 3 | 3 | 1 28 | 26 | 23 | 21 | 18 | 15 | 13 | 10 | 8", "7 | 4 | 4 | 2 29 | 28 | 24 | 22 | 19 | 16 | 14 | 11 | 9",
+    "8 | 5 | 5 | 3 30 | 29 | 25 | 23 | 20 | 17 | 15 | 12 | 10",
+  ].forEach((t, i) => vergleiche(S("Papiertonne", i + 1, 4, "Borghorst"), t));
+  // P2, P4, P6, P8, P10
+  ["11 | 8 | 8 | 5 | 3 31 | 28 | 26 | 23 | 20 | 18 | 15 | 13", "12 | 9 | 9 | 6 | 4 | 1 29 | 27 | 24 | 21 | 19 | 16 | 14",
+    "13 | 10 | 10 | 7 | 5 | 2 30 | 28 | 25 | 22 | 20 | 17 | 15", "14 | 11 | 11 | 8 | 7 | 3 | 1 29 | 26 | 23 | 21 | 18 | 16",
+    "15 | 12 | 12 | 9 | 8 | 4 | 2 30 | 27 | 24 | 22 | 19 | 17",
+  ].forEach((t, i) => vergleiche(S("Papiertonne", i + 1, 4, "Burgsteinfurt"), t));
+});
+
+test("Die Antworten decken jede abgelesene Verschiebung ab", () => {
   for (const k of KALENDER) for (const [von, nach] of Object.entries(k.verschoben)) {
     const [konflikt] = berechne({ start: von, wochen: 4 }).konflikte.filter((x) => x.tag === von);
     if (!konflikt) { assert.ok(von >= "2027-06-07" && von <= "2027-06-11", von); continue; } // Betriebsausflug
-    assert.ok(nach === konflikt.frueher || nach === konflikt.spaeter, `${k.ort} ${von}`);
+    const tage = [konflikt.frueher, konflikt.spaeter, ...werktage(plus(von, -7), plus(von, 7))];
+    assert.ok(tage.includes(nach), `${k.ort} ${von}`);
+    assert.ok(berechne({ start: von, wochen: 4, wahl: { [von]: nach } }).termine.includes(nach));
   }
 });
 
@@ -78,10 +169,11 @@ test("Eigene Angaben ergeben mit den richtigen Antworten den Plan der Stadt", ()
 
 test("Feiertagswochen: fragen statt raten", () => {
   const e = (wahl) => berechne({ start: "2027-01-05", wochen: 1, wahl });
-  assert.deepEqual(e({}).konflikte.filter((k) => !k.wahl).map((k) => k.tag), ["2027-03-23", "2027-03-30", "2027-05-04", "2027-05-18", "2027-05-25", "2027-11-02"]);
+  assert.deepEqual(e({}).konflikte.filter((k) => !k.wahl).map((k) => k.tag), ["2027-02-09", "2027-03-23", "2027-03-30", "2027-05-04", "2027-05-18", "2027-05-25", "2027-11-02"]);
   assert.ok(e({ "2027-03-23": "frueher" }).termine.includes("2027-03-22"));
   assert.ok(!e({ "2027-05-18": "entfaellt" }).termine.includes("2027-05-18"));
   assert.deepEqual(e({ "2027-03-30": "unklar" }).pruefen, ["2027-03-27"]);
+  assert.ok(e({ "2027-03-23": "2027-03-19" }).termine.includes("2027-03-19"));
 });
 
 test("Serie mit verschobenem Tag", () => {

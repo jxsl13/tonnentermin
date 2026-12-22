@@ -38,6 +38,12 @@ function ostersonntag(j) {
 export const feiertag = (tag) =>
   FESTE[tag.slice(5)] ?? BEWEGLICHE[abstand(tag, ostersonntag(+tag.slice(0, 4)))] ?? "";
 
+// Kein Feiertag, aber manche Kommunen verschieben trotzdem, zum Beispiel Emsdetten.
+const anlass = (tag) => feiertag(tag) || (abstand(tag, ostersonntag(+tag.slice(0, 4))) === -48 ? "Rosenmontag" : "");
+
+/** Abfuhr ist an jedem Tag denkbar, der weder Sonntag noch Feiertag ist. */
+export const werktage = (von, bis) => Array.from({ length: abstand(bis, von) + 1 }, (_, i) => plus(von, i)).filter((t) => wochentag(t) < 7 && !feiertag(t));
+
 function naechsterWerktag(tag, schritt) {
   do tag = plus(tag, schritt); while (wochentag(tag) === 7 || feiertag(tag));
   return tag;
@@ -46,8 +52,8 @@ function naechsterWerktag(tag, schritt) {
 // Geprüft werden der Tag selbst und die Woche von Montag bis Freitag.
 function konfliktAm(tag) {
   const montag = plus(tag, 1 - wochentag(tag));
-  const am = [tag, 0, 1, 2, 3, 4].map((x) => (typeof x === "string" ? x : plus(montag, x))).find(feiertag);
-  return am && { tag, feiertag: feiertag(am), feiertagAm: am, frueher: naechsterWerktag(tag, -1), spaeter: naechsterWerktag(tag, 1) };
+  const am = [tag, 0, 1, 2, 3, 4].map((x) => (typeof x === "string" ? x : plus(montag, x))).find(anlass);
+  return am && { tag, feiertag: anlass(am), feiertagAm: am, frueher: naechsterWerktag(tag, -1), spaeter: naechsterWerktag(tag, 1) };
 }
 
 /* ---------- Abfuhrtage ---------- */
@@ -57,7 +63,7 @@ export const ende = (start) => `${+start.slice(0, 4) + (start.slice(5, 7) === "1
 
 /**
  * Rechnet alle Abfuhrtage aus. wahl ordnet Tagen in Feiertagswochen eine Antwort zu:
- * bleibt, frueher, spaeter, entfaellt oder unklar. Fehlt sie, bleibt wahl leer und die
+ * bleibt, frueher, spaeter, entfaellt, unklar oder ein Datum. Fehlt sie, bleibt wahl leer und die
  * Seite muss fragen: Kommunen verschieben auch Tage, die vor dem Feiertag liegen.
  */
 export function berechne({ start, wochen, wahl = {} }) {
@@ -71,6 +77,7 @@ export function berechne({ start, wochen, wahl = {} }) {
       if (k.wahl === "entfaellt") continue;
       if (k.wahl === "frueher") ziel = k.frueher;
       if (k.wahl === "spaeter") ziel = k.spaeter;
+      if (/^\d/.test(k.wahl)) ziel = k.wahl;
       if (k.wahl === "unklar") {
         if (!termine.has(k.frueher)) pruefen.push(k.frueher);
         termine.add(k.frueher);
