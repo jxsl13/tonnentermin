@@ -26,6 +26,7 @@ npm test    # braucht Node 20 oder neuer
 | `docs/logik.js` | Feiertage in NRW, Abfuhrtage, Serien, E-Mail-Text, Kalenderdatei |
 | `docs/app.js` | Abfrage und Jahresplan |
 | `test/` | Tests für Daten und Logik |
+| `werkzeuge/` | liest Termine aus der Abfrage der EGST und vergleicht sie mit den Daten |
 
 ## Regeln
 
@@ -59,19 +60,38 @@ npm test    # braucht Node 20 oder neuer
 | Saerbeck | vollständig (EGST), Gelb im März auch ohne Feiertag vorgezogen |
 | Westerkappeln | vollständig (EGST), Gelber Sack nördlich und südlich der L599/L595 |
 | Wettringen | vollständig (EGST), zwei Punkte offen, siehe unten |
-| Rheine | fehlt: etwa 15 Bezirke aus Wochentag und Nummer, Termine nur je Straße abrufbar |
-| Greven | fehlt: Termine 2027 laut EGST noch nicht geliefert (22.12.2026) |
+| Rheine | vollständig (EGST, alle 1.100 Adressen), Papier und Gelb nach dem nächsten Termin |
+| Greven | vollständig (EGST, alle 435 Adressen), Papier einmal im Monat |
 
-"EGST" heißt: abgelesen aus der [Terminabfrage der EGST](https://www.egst.de/de/abfallabholung/), weil kein lesbarer Kalender der Gemeinde vorlag. Geprüft wurden bei Westerkappeln und Wettringen je zwei Straßen.
+"EGST" heißt: abgelesen aus der [Terminabfrage der EGST](https://www.egst.de/de/abfallabholung/), weil kein lesbarer Kalender der Gemeinde vorlag.
 
 Offen in Wettringen:
 
 - Für Papier nennt die EGST Sonntag, 14. November, dafür fehlt Donnerstag, 14. Oktober. Eingetragen ist der Oktobertermin mit Hinweis.
 - 2026 fuhr die Außentour bei Restmüll und Papier freitags. Für 2027 nennt die EGST auch dort Donnerstag.
 
-Für Orte ohne übertragenen Kalender fragt die Seite nach.
+Für große Container und nach Ablauf eines Kalenders fragt die Seite nach.
+
+Der Abgleich mit der EGST (22.12.2026, teils Stichproben) ergab nur diese Unterschiede. Es gilt jeweils das Original der Kommune:
+
+| Kommune | EGST | Original, so eingetragen |
+|---|---|---|
+| Hörstel, Restmüll 1 B | 26. Januar fehlt | 26. Januar |
+| Ladbergen | Restmüll am 31. Dezember fehlt, Bio 16. und 30. März | 31. Dezember, 16. und 30. April |
+| Lengerich, Bio montags | 25. Oktober fehlt | 25. Oktober |
+| Lotte-Büren, Gelb | 31. März | 30. März |
+| Nordwalde, Gelb | 6. November fehlt | 6. November |
 
 ## Kalender ergänzen
+
+Alle 24 Orte lassen sich ohne Anmeldung aus der Abfrage der EGST lesen (Python 3, eine Anfrage je halbe Sekunde, Rheine dauert etwa 25 Minuten):
+
+```sh
+python3 werkzeuge/egst.py Rheine 2028   # nach abfrage/Rheine.json, mit 10 am Ende nur jede 10. Straße
+node werkzeuge/vergleich.mjs            # zeigt Abweichungen von docs/daten.js
+```
+
+Danach von Hand:
 
 1. In `docs/daten.js` einen Eintrag unter `KALENDER` anlegen: Touren mit Montag der ersten Woche, Rhythmus und Wochentagen, dazu jede Verschiebung als regulärer Tag zu tatsächlichem Tag. Wechseln die Wochentage, stattdessen alle Tage als `termine` (Beispiel: Hörstel).
 2. In `test/logik.test.js` die Tage so abschreiben, wie sie im Original stehen. Der Test vergleicht beide Wege.

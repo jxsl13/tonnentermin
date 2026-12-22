@@ -21,7 +21,7 @@ export const ORTE = [
   { name: "Nordwalde", telefon: "02573 929-137", mail: ["gemeinde", "nordwalde.de"] },
   { name: "Ochtrup", telefon: "02553 73-313", mail: ["post", "ochtrup.de"] },
   { name: "Recke", telefon: "05453 910-40", mail: ["info", "recke.de"] },
-  { name: "Rheine", telefon: "05971 9548-712", mail: ["kontakt", "tbrheine.de"], seite: { titel: "Abfuhrkalender 2027 der Technischen Betriebe Rheine", url: "https://www.tbrheine.de/entsorgung/muellabfuhr/abfuhrkalender/index.html" } },
+  { name: "Rheine", telefon: "05971 9548-712", mail: ["kontakt", "tbrheine.de"] },
   { name: "Saerbeck", telefon: "02574 89-404", mail: ["info", "saerbeck.de"] },
   { name: "Steinfurt", telefon: "02552 925-253", mail: ["info", "stadt-steinfurt.de"] },
   { name: "Tecklenburg", telefon: "05482 7039-24", mail: ["info", "tecklenburg.de"] },
@@ -54,8 +54,10 @@ const EGST = { titel: "Abfuhrtermine 2027 bei der EGST", url: "https://www.egst.
  * verschoben: regulärer Tag zu tatsächlichem Tag. Es gelten nur Tage, die der Kalender
  *             zeigt, nie eine angenommene Feiertagsregel: Ibbenbüren zieht zum Beispiel
  *             auch wegen eines Betriebsausflugs vor.
+ *             Weicht eine Tour davon ab, steht verschoben zusätzlich an der Tour.
  * termine:    statt woche, wochen und tage, wenn die Wochentage wechseln: alle Tage von
  *             Januar bis Dezember, je Monat durch | getrennt.
+ * text:       erklärt eine Tour, wenn Wochentag und Rhythmus es nicht können.
  * hinweise:   Zusatz zu einem einzelnen Abfuhrtag.
  */
 export const KALENDER = [
@@ -431,5 +433,62 @@ export const KALENDER = [
       "2027-05-20": "2027-05-21", "2027-05-27": "2027-05-28", "2027-11-03": "2027-11-04", "2027-11-04": "2027-11-05",
     },
     hinweise: { "2027-10-14": "Bei der EGST steht stattdessen Sonntag, 14. November, vermutlich ein Tippfehler" },
+  },
+  {
+    ort: "Greven", jahr: 2027, quelle: EGST,
+    // Der Wochentag reicht, nur Papier kommt einmal im Monat. Restmüll und Gelb weichen an drei Tagen voneinander ab.
+    touren: [
+      { art: "Restmüll", wochen: 2, woche: "2027-01-11", tage: [1, 2, 3, 4] },
+      { art: "Restmüll", wochen: 2, woche: "2026-12-28", tage: [5] },
+      { art: "Biotonne", wochen: 2, woche: "2027-01-04", tage: [1, 2, 3, 4, 5] },
+      { art: "Papiertonne", termine: "2 | 5 | 5 | 3 | 7 | 4 | 2 | 6 | 3 | 1 | 5 | 3", text: "1. Freitag im Monat" },
+      { art: "Papiertonne", termine: "15 | 19 | 19 | 16 | 21 | 18 | 16 | 20 | 17 | 15 | 19 | 17", text: "3. Freitag im Monat" },
+      { art: "Papiertonne", termine: "22 | 26 | 27 | 23 | 29 | 25 | 23 | 27 | 24 | 22 | 26 | 24", text: "4. Freitag im Monat" },
+      { art: "Papiertonne", termine: "8 | 12 | 12 | 9 | 14 | 11 | 9 | 13 | 10 | 8 | 12 | 10", text: "2. Freitag im Monat" },
+      { art: "Gelber Sack oder Gelbe Tonne", wochen: 2, woche: "2026-12-28", tage: [5] },
+      { art: "Gelber Sack oder Gelbe Tonne", wochen: 2, woche: "2027-01-11", tage: [1, 3, 4],
+        verschoben: {
+          "2027-01-11": "2027-01-11", "2027-06-02": "2027-06-01", "2027-06-03": "2027-06-02",
+        } },
+    ],
+    verschoben: {
+      "2027-01-01": "2027-01-02", "2027-01-11": "2027-01-12", "2027-03-22": "2027-03-20", "2027-03-23": "2027-03-22", "2027-03-24": "2027-03-23",
+      "2027-03-25": "2027-03-24", "2027-03-26": "2027-03-25", "2027-03-29": "2027-03-30", "2027-03-30": "2027-03-31", "2027-03-31": "2027-04-01",
+      "2027-04-01": "2027-04-02", "2027-04-02": "2027-04-03", "2027-05-06": "2027-05-07", "2027-05-07": "2027-05-08", "2027-05-17": "2027-05-18",
+      "2027-05-18": "2027-05-19", "2027-05-19": "2027-05-20", "2027-05-20": "2027-05-21", "2027-05-21": "2027-05-22", "2027-05-27": "2027-05-28",
+      "2027-05-28": "2027-05-29", "2027-11-01": "2027-11-02", "2027-11-02": "2027-11-03", "2027-11-03": "2027-11-04", "2027-11-04": "2027-11-05",
+      "2027-11-05": "2027-11-06",
+    },
+  },
+  {
+    ort: "Rheine", jahr: 2027, quelle: EGST,
+    // Bei Restmüll und Bio reicht der Wochentag. Papier und Gelb haben je Wochentag drei oder vier Startwochen.
+    touren: [
+      { art: "Restmüll", wochen: 2, woche: "2026-12-28", tage: [5] },
+      { art: "Restmüll", wochen: 2, woche: "2027-01-11", tage: [1, 2, 3, 4] },
+      { art: "Biotonne", wochen: 2, woche: "2027-01-04", tage: [1, 2, 3, 4, 5] },
+      { art: "Papiertonne", wochen: 4, woche: "2027-01-04", tage: [1, 2, 3, 4, 5] },
+      { art: "Papiertonne", wochen: 4, woche: "2027-01-11", tage: [1, 2, 3, 5] },
+      { art: "Papiertonne", wochen: 4, woche: "2027-01-25", tage: [1, 2, 3, 4] },
+      { art: "Papiertonne", wochen: 4, woche: "2026-12-28", tage: [5] },
+      { art: "Gelber Sack oder Gelbe Tonne", wochen: 4, woche: "2027-01-25", tage: [1, 2, 3, 4] },
+      { art: "Gelber Sack oder Gelbe Tonne", wochen: 4, woche: "2027-01-04", tage: [1, 2, 3, 4, 5] },
+      { art: "Gelber Sack oder Gelbe Tonne", wochen: 4, woche: "2027-01-18", tage: [1, 2, 3, 4, 5],
+        verschoben: {
+          "2027-12-24": "2027-12-24",
+        } },
+      { art: "Gelber Sack oder Gelbe Tonne", wochen: 4, woche: "2027-01-11", tage: [1, 2, 3, 4, 5],
+        verschoben: {
+          "2027-05-07": "2027-05-08",
+        } },
+      { art: "Gelber Sack oder Gelbe Tonne", wochen: 4, woche: "2026-12-28", tage: [5] },
+    ],
+    verschoben: {
+      "2027-01-01": "2027-01-02", "2027-03-26": "2027-03-27", "2027-03-29": "2027-03-30", "2027-03-30": "2027-03-31", "2027-03-31": "2027-04-01",
+      "2027-04-01": "2027-04-02", "2027-04-02": "2027-04-03", "2027-05-06": "2027-05-07", "2027-05-17": "2027-05-18", "2027-05-18": "2027-05-19",
+      "2027-05-19": "2027-05-20", "2027-05-20": "2027-05-21", "2027-05-21": "2027-05-22", "2027-05-27": "2027-05-28", "2027-05-28": "2027-05-29",
+      "2027-11-01": "2027-11-02", "2027-11-02": "2027-11-03", "2027-11-03": "2027-11-04", "2027-11-04": "2027-11-05", "2027-11-05": "2027-11-06",
+      "2027-12-24": "2027-12-23",
+    },
   },
 ];

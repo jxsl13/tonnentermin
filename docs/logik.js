@@ -105,12 +105,14 @@ export function plaeneAus(kalender) {
     const termine = t.termine ? ausListe(k.jahr, t.termine) : [];
     if (!t.termine) for (let d = plus(t.woche, tag - 1); d <= `${k.jahr}-12-31`; d = plus(d, 7 * t.wochen)) {
       if (d < `${k.jahr}-01-01`) continue;
-      const ziel = k.verschoben[d] ?? d;
+      const ziel = t.verschoben?.[d] ?? k.verschoben[d] ?? d;
       if (ziel !== d) verschoben[ziel] = d;
       termine.push(ziel);
     }
+    // Gibt es zum selben Tag und Rhythmus mehrere Startwochen, gehört der erste Tag zur Kennung.
+    const mehrfach = k.touren.some((u) => u !== t && u.art === t.art && u.bezirk === t.bezirk && u.wochen === t.wochen && (t.termine ? u.termine : u.tage?.includes(tag)));
     return {
-      id: [k.jahr, t.art, t.bezirk, tag, t.wochen].filter(Boolean).join(" "), ort: k.ort, art: t.art, bezirk: t.bezirk,
+      id: [k.jahr, t.art, t.bezirk, tag, t.wochen, mehrfach && `ab ${termine[0]}`].filter(Boolean).join(" "), text: t.text, ort: k.ort, art: t.art, bezirk: t.bezirk,
       wochentag: tag, wochen: t.wochen, termine, verschoben, quelle: k.quelle, bezirke: k.bezirke,
       hinweise: Object.fromEntries(Object.entries(k.hinweise ?? {}).filter(([d]) => termine.includes(d))),
     };
@@ -141,7 +143,7 @@ export function erkenneSerie(termine) {
 const WOCHENTAGE = ["", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag"];
 const RHYTHMEN = { 1: "jede Woche", 2: "alle 2 Wochen", 3: "alle 3 Wochen", 4: "alle 4 Wochen", 8: "alle 8 Wochen" };
 /** "Bezirk 1, Montag, alle 2 Wochen", soweit schon bekannt */
-export const angaben = ({ bezirk, tag, wochen }) => [bezirk, WOCHENTAGE[tag], RHYTHMEN[wochen]].filter(Boolean).join(", ");
+export const angaben = ({ bezirk, tag, wochen, text }) => [bezirk, WOCHENTAGE[tag], RHYTHMEN[wochen], text].filter(Boolean).join(", ");
 const kurzdatum = (tag) => `${WOCHENTAGE[wochentag(tag)].slice(0, 2)} ${tag.split("-").reverse().join(".")}`;
 
 /**
@@ -161,7 +163,7 @@ export function schreibeMail({ ort, adresse, jahr, tonnen, fertig }) {
       if (bezirke) fragen.push("In welchem Bezirk oder Ortsteil liegt meine Adresse?");
       if (!t.tag && !einzeltage) fragen.push("An welchem Wochentag ist die Abfuhr?");
       if (!t.wochen && !einzeltage) fragen.push("Wie oft ist die Abfuhr?");
-      if (!t.start && !t.plaene.length) fragen.push("Wann ist die nächste Abfuhr?");
+      if (!t.start && (!t.plaene.length || (t.plaene.length > 1 && !bezirke && (t.tag || einzeltage)))) fragen.push("Wann ist die nächste Abfuhr?");
     }
     if (t.offen.length) fragen.push(`${fertig ? `${t.art}: ` : ""}Auf welchen Tag fällt die Abfuhr in diesen Feiertagswochen: ${t.offen.map(kurzdatum).join(", ")}?`);
     else if (!fertig && !t.plaene.length) fragen.push(`Welche Termine verschieben sich ${jahr} wegen Feiertagen?`);

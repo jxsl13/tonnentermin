@@ -271,6 +271,90 @@ test("Orte aus der EGST-Abfrage entsprechen dem Original", () => {
   }
 });
 
+// Alle verschiedenen Pläne aus 435 Adressen in Greven und 1.100 in Rheine.
+const STRASSENWEISE = {
+  Greven: [
+    ["Restmüll", "12 25|8 22|8 20|5 19|3 18 31|14 28|12 26|9 23|6 20|4 18|2 15 29|13 27"],
+    ["Restmüll", "2 15 29|12 26|12 25|9 23|8 22|4 18|2 16 30|13 27|10 24|8 22|6 19|3 17 31"],
+    ["Restmüll", "13 27|10 24|10 23|7 21|5 20|2 16 30|14 28|11 25|8 22|6 20|4 17|1 15 29"],
+    ["Restmüll", "12 26|9 23|9 22|6 20|4 19|1 15 29|13 27|10 24|7 21|5 19|3 16 30|14 28"],
+    ["Restmüll", "14 28|11 25|11 24|8 22|7 21|3 17|1 15 29|12 26|9 23|7 21|5 18|2 16 30"],
+    ["Biotonne", "4 18|1 15|1 15 30|12 26|10 24|7 21|5 19|2 16 30|13 27|11 25|8 22|6 20"],
+    ["Biotonne", "8 22|5 19|5 19|3 16 30|14 29|11 25|9 23|6 20|3 17|1 15 29|12 26|10 24"],
+    ["Biotonne", "6 20|3 17|3 17|1 14 28|12 26|9 23|7 21|4 18|1 15 29|13 27|10 24|8 22"],
+    ["Biotonne", "5 19|2 16|2 16 31|13 27|11 25|8 22|6 20|3 17 31|14 28|12 26|9 23|7 21"],
+    ["Biotonne", "7 21|4 18|4 18|2 15 29|13 28|10 24|8 22|5 19|2 16 30|14 28|11 25|9 23"],
+    ["Papiertonne", "2|5|5|3|7|4|2|6|3|1|5|3"],
+    ["Papiertonne", "15|19|19|16|21|18|16|20|17|15|19|17"],
+    ["Papiertonne", "22|26|27|23|29|25|23|27|24|22|26|24"],
+    ["Papiertonne", "8|12|12|9|14|11|9|13|10|8|12|10"],
+    ["Gelber Sack oder Gelbe Tonne", "2 15 29|12 26|12 25|9 23|8 22|4 18|2 16 30|13 27|10 24|8 22|6 19|3 17 31"],
+    ["Gelber Sack oder Gelbe Tonne", "11 25|8 22|8 20|5 19|3 18 31|14 28|12 26|9 23|6 20|4 18|2 15 29|13 27"],
+    ["Gelber Sack oder Gelbe Tonne", "14 28|11 25|11 24|8 22|7 21|2 17|1 15 29|12 26|9 23|7 21|5 18|2 16 30"],
+    ["Gelber Sack oder Gelbe Tonne", "13 27|10 24|10 23|7 21|5 20|1 16 30|14 28|11 25|8 22|6 20|4 17|1 15 29"],
+  ],
+  Rheine: [
+    ["Restmüll", "2 15 29|12 26|12 27|9 23|7 22|4 18|2 16 30|13 27|10 24|8 22|6 19|3 17 31"],
+    ["Restmüll", "13 27|10 24|10 24|7 21|5 20|2 16 30|14 28|11 25|8 22|6 20|4 17|1 15 29"],
+    ["Restmüll", "11 25|8 22|8 22|5 19|3 18 31|14 28|12 26|9 23|6 20|4 18|2 15 29|13 27"],
+    ["Restmüll", "14 28|11 25|11 25|8 22|7 21|3 17|1 15 29|12 26|9 23|7 21|5 18|2 16 30"],
+    ["Restmüll", "12 26|9 23|9 23|6 20|4 19|1 15 29|13 27|10 24|7 21|5 19|3 16 30|14 28"],
+    ["Biotonne", "8 22|5 19|5 19|3 16 30|14 29|11 25|9 23|6 20|3 17|1 15 29|12 26|10 23"],
+    ["Biotonne", "6 20|3 17|3 17|1 14 28|12 26|9 23|7 21|4 18|1 15 29|13 27|10 24|8 22"],
+    ["Biotonne", "4 18|1 15|1 15 30|12 26|10 24|7 21|5 19|2 16 30|13 27|11 25|8 22|6 20"],
+    ["Biotonne", "7 21|4 18|4 18|2 15 29|13 28|10 24|8 22|5 19|2 16 30|14 28|11 25|9 23"],
+    ["Biotonne", "5 19|2 16|2 16 31|13 27|11 25|8 22|6 20|3 17 31|14 28|12 26|9 23|7 21"],
+    ["Papiertonne", "8|5|5|3 30|29|25|23|20|17|15|12|10"],
+    ["Papiertonne", "13|10|10|7|5|2 30|28|25|22|20|17|15"],
+    ["Papiertonne", "25|22|22|19|18|14|12|9|6|4|2 29|27"],
+    ["Papiertonne", "27|24|24|21|20|16|14|11|8|6|4|1 29"],
+    ["Papiertonne", "28|25|25|22|21|17|15|12|9|7|5|2 30"],
+    ["Papiertonne", "26|23|23|20|19|15|13|10|7|5|3 30|28"],
+    ["Papiertonne", "4|1|1 30|26|24|21|19|16|13|11|8|6"],
+    ["Papiertonne", "12|9|9|6|4|1 29|27|24|21|19|16|14"],
+    ["Papiertonne", "6|3|3|1 28|26|23|21|18|15|13|10|8"],
+    ["Papiertonne", "5|2|2 31|27|25|22|20|17|14|12|9|7"],
+    ["Papiertonne", "7|4|4|2 29|28|24|22|19|16|14|11|9"],
+    ["Papiertonne", "2 29|26|27|23|22|18|16|13|10|8|6|3 31"],
+    ["Papiertonne", "11|8|8|5|3 31|28|26|23|20|18|15|13"],
+    ["Papiertonne", "15|12|12|9|7|4|2 30|27|24|22|19|17"],
+    ["Gelber Sack oder Gelbe Tonne", "27|24|24|21|20|16|14|11|8|6|4|1 29"],
+    ["Gelber Sack oder Gelbe Tonne", "8|5|5|3 30|29|25|23|20|17|15|12|10"],
+    ["Gelber Sack oder Gelbe Tonne", "19|16|16|13|11|8|6|3 31|28|26|23|21"],
+    ["Gelber Sack oder Gelbe Tonne", "12|9|9|6|4|1 29|27|24|21|19|16|14"],
+    ["Gelber Sack oder Gelbe Tonne", "26|23|23|20|19|15|13|10|7|5|3 30|28"],
+    ["Gelber Sack oder Gelbe Tonne", "22|19|19|16|14|11|9|6|3|1 29|26|24"],
+    ["Gelber Sack oder Gelbe Tonne", "20|17|17|14|12|9|7|4|1 29|27|24|22"],
+    ["Gelber Sack oder Gelbe Tonne", "4|1|1 30|26|24|21|19|16|13|11|8|6"],
+    ["Gelber Sack oder Gelbe Tonne", "6|3|3|1 28|26|23|21|18|15|13|10|8"],
+    ["Gelber Sack oder Gelbe Tonne", "28|25|25|22|21|17|15|12|9|7|5|2 30"],
+    ["Gelber Sack oder Gelbe Tonne", "7|4|4|2 29|28|24|22|19|16|14|11|9"],
+    ["Gelber Sack oder Gelbe Tonne", "5|2|2 31|27|25|22|20|17|14|12|9|7"],
+    ["Gelber Sack oder Gelbe Tonne", "25|22|22|19|18|14|12|9|6|4|2 29|27"],
+    ["Gelber Sack oder Gelbe Tonne", "13|10|10|7|5|2 30|28|25|22|20|17|15"],
+    ["Gelber Sack oder Gelbe Tonne", "18|15|15|12|10|7|5|2 30|27|25|22|20"],
+    ["Gelber Sack oder Gelbe Tonne", "14|11|11|8|7|3|1 29|26|23|21|18|16"],
+    ["Gelber Sack oder Gelbe Tonne", "11|8|8|5|3 31|28|26|23|20|18|15|13"],
+    ["Gelber Sack oder Gelbe Tonne", "15|12|12|9|8|4|2 30|27|24|22|19|17"],
+    ["Gelber Sack oder Gelbe Tonne", "2 29|26|27|23|22|18|16|13|10|8|6|3 31"],
+    ["Gelber Sack oder Gelbe Tonne", "21|18|18|15|13|10|8|5|2 30|28|25|23"],
+  ],
+};
+
+test("Greven und Rheine entsprechen der Abfrage aller Straßen", () => {
+  for (const [ort, plaene] of Object.entries(STRASSENWEISE)) {
+    const unsere = PLAENE.filter((p) => p.ort === ort);
+    assert.equal(unsere.length, plaene.length, ort);
+    assert.equal(new Set(unsere.map((p) => p.id)).size, unsere.length);
+    for (const [art, tage] of plaene) assert.equal(unsere.filter((p) => p.art === art && p.termine.join() === ausListe(2027, tage).join()).length, 1, `${ort} ${art} ${tage}`);
+    // Die Seite fragt nach dem nächsten Termin, deshalb darf er nie mehrdeutig sein.
+    for (let d = "2026-12-22"; d < "2027-11-30"; d = plus(d, 1)) {
+      const wahl = unsere.map((p) => [p.art, p.wochentag, p.termine.find((t) => t > d)].join());
+      assert.equal(new Set(wahl).size, wahl.length, `${ort} ${d}`);
+    }
+  }
+});
+
 test("Ochtrup entspricht dem PDF", () => {
   const tage = (art) => [1, 2, 3, 4, 5].map((tag) => PLAENE.find((p) => p.ort === "Ochtrup" && p.art === art && p.wochentag === tag)?.termine);
   const liste = (...z) => z.map((x) => ausListe(2027, x));
@@ -293,7 +377,7 @@ test("Die Antworten decken jede abgelesene Verschiebung ab", () => {
   for (const k of KALENDER) for (const [von, nach] of Object.entries(k.verschoben)) {
     const [konflikt] = berechne({ start: von, wochen: 4 }).konflikte.filter((x) => x.tag === von);
     if (!konflikt) { // Wochen ohne Feiertag, zum Beispiel wegen eines Betriebsausflugs in Ibbenbüren
-      const [ab, bis] = { Ibbenbüren: ["06-07", "06-11"], Metelen: ["04-06", "04-08"], Altenberge: ["02-23", "02-24"], Saerbeck: ["03-15", "03-15"] }[k.ort] ?? [];
+      const [ab, bis] = { Ibbenbüren: ["06-07", "06-11"], Metelen: ["04-06", "04-08"], Altenberge: ["02-23", "02-24"], Saerbeck: ["03-15", "03-15"], Greven: ["01-11", "01-11"], Rheine: ["12-24", "12-24"] }[k.ort] ?? [];
       assert.ok(von >= `2027-${ab}` && von <= `2027-${bis}`, `${k.ort} ${von}`);
       continue;
     }

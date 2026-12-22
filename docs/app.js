@@ -61,9 +61,11 @@ function knopf(text, klein, tun, { icon, still, gewaehlt } = {}) {
 }
 
 /* Welche Pläne der Stadt passen noch zu den bisherigen Antworten? */
+const naechste = (p) => p.termine.find((t) => t > HEUTE);
 const stadtplaene = () => PLAENE.filter((p) => p.ort === ort.name && p.art === neu.art
   && p.termine.at(-1) > HEUTE
-  && (!neu.tag || p.wochentag === neu.tag) && (!neu.wochen || p.wochen === neu.wochen) && (!neu.bezirk || p.bezirk === neu.bezirk));
+  && (!neu.tag || p.wochentag === neu.tag) && (!neu.wochen || p.wochen === neu.wochen) && (!neu.bezirk || p.bezirk === neu.bezirk)
+  && (!neu.start || naechste(p) === neu.start));
 
 function antworte(aenderung) {
   Object.assign(neu, aenderung);
@@ -76,6 +78,7 @@ function zurueck(feld) {
   const folge = ["art", "tag", "wochen", "bezirk", "start"];
   for (const f of folge.slice(Math.max(0, folge.indexOf(feld)))) delete neu[f];
   delete neu.ergebnis;
+  delete neu.text;
   delete neu.andererTag;
   neu.wahl = {};
   neu.fertig = false;
@@ -119,12 +122,16 @@ function naechsterSchritt() {
   }
   if (plan.length) {
     const passend = stadtplaene();
+    // Ohne Bezirksnamen unterscheiden sich die Pläne nur darin, wann sie beginnen.
+    if (passend.length > 1 && !passend.every((p) => p.bezirk)) return frage(`Wann wird ${dein()} das nächste Mal geleert?`, "",
+      passend.sort((x, y) => naechste(x).localeCompare(naechste(y))).map((p) => knopf(lang(naechste(p)), p.text ?? "", () => antworte({ start: naechste(p) }))), true);
     if (passend.length > 1) return frage("In welchem Bezirk oder Ortsteil wohnst du?", "", passend.map((p) =>
-      knopf(p.bezirk, `nächste Abfuhr: ${lang(p.termine.find((t) => t > HEUTE))}`, () => antworte({ bezirk: p.bezirk, wochen: p.wochen }))), true);
+      knopf(p.bezirk, `nächste Abfuhr: ${lang(naechste(p))}`, () => antworte({ bezirk: p.bezirk, wochen: p.wochen }))), true);
     const p = passend[0];
     neu.ergebnis = { ...p, konflikte: [] };
     neu.plan = p;
     neu.bezirk = p.bezirk;
+    neu.text = p.text;
     return uebernehmen();
   }
   if (!neu.start) {
@@ -217,7 +224,7 @@ function uebernehmen() {
 function ergebnis() {
   if (!tonnen.length) { neu = {}; return frageArt(); }
   const liste = el("ul", { className: "tonnen" }, ...tonnen.map((t) => {
-    const li = el("li", {}, el("span", {}, t.art, el("small", {}, angaben(t) + (t.tag ? "" : ", wechselnde Wochentage")),
+    const li = el("li", {}, el("span", {}, t.art, el("small", {}, angaben(t) + (t.tag || t.text ? "" : ", wechselnde Wochentage")),
       ...Object.entries(t.plan?.hinweise ?? {}).filter(([d]) => d >= HEUTE).map(([d, h]) => el("small", {}, `Am ${lang(d)}: ${h}`))),
       el("button", { type: "button", onclick: () => { tonnen = tonnen.filter((x) => x !== t); weiter(true); }, ariaLabel: `${t.art} entfernen` }, "Entfernen"));
     li.style.setProperty("--farbe", farbvar(art(t.art).farbe));
