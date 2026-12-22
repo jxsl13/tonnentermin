@@ -1,5 +1,7 @@
 # Tonnentermin
 
+**Zur Webseite: <https://jxsl13.github.io/tonnentermin/>**
+
 Ort und Straße wählen, fertig: Die Seite holt alle Abfuhrtermine und erzeugt eine Kalenderdatei (ICS) mit Erinnerung.
 Für die 24 Orte im Kreis Steinfurt. Eine statische Seite ohne eigenen Server, Build und Abhängigkeiten.
 
@@ -12,6 +14,8 @@ Für die 24 Orte im Kreis Steinfurt. Eine statische Seite ohne eigenen Server, B
 Die Schnittstelle ist nicht dokumentiert und kann sich ändern. Dann bleibt die Seite mit den eigenen Daten benutzbar.
 
 ## Auf GitHub Pages veröffentlichen
+
+Dieses Repository läuft unter <https://jxsl13.github.io/tonnentermin/>. Für eine eigene Kopie:
 
 1. Repository anlegen (im kostenlosen Tarif muss es öffentlich sein) und diese Dateien pushen.
 2. Settings, Pages, "Deploy from a branch": Branch `main`, Ordner `/docs`.
