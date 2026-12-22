@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; connect-src 'self' https://api.abfall.io; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Tonnentermin: Müllabfuhr im Kalender, Kreis Steinfurt</title>
 <meta name="description" content="Beantworte ein paar Fragen und lade deine Abfuhrtermine mit Erinnerung für den Kalender herunter.">
@@ -27,6 +27,7 @@
 </div>
 <footer>
   <p>Privates Angebot, nicht von der EGST oder den Kommunen. Alle Termine ohne Gewähr. <span id="quelle"></span></p>
+  <p>Straßen und Termine fragt dein Browser direkt bei der Terminabfrage der EGST ab (api.abfall.io). Wir selbst speichern nichts.</p>
 </footer>
 <script src="app.js" type="module"></script>
 </body>

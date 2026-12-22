@@ -97,10 +97,10 @@ export const ausListe = (jahr, text) => text.split("|").flatMap((tage, m) =>
 
 /**
  * Macht aus dem Kalender einer Kommune je Tour und Wochentag einen fertigen Plan.
- * Bei Touren mit einzelnen Terminen fehlen wochentag und wochen.
+ * Bei Touren mit einzelnen Terminen fehlen wochentag und wochen meistens.
  */
 export function plaeneAus(kalender) {
-  return kalender.flatMap((k) => k.touren.flatMap((t) => (t.termine ? [undefined] : t.tage).map((tag) => {
+  return kalender.flatMap((k) => k.touren.flatMap((t) => (t.tage ?? [undefined]).map((tag) => {
     const verschoben = {};
     const termine = t.termine ? ausListe(k.jahr, t.termine) : [];
     if (!t.termine) for (let d = plus(t.woche, tag - 1); d <= `${k.jahr}-12-31`; d = plus(d, 7 * t.wochen)) {
@@ -140,7 +140,7 @@ export function erkenneSerie(termine) {
 
 /* ---------- E-Mail an die Abfallberatung ---------- */
 
-const WOCHENTAGE = ["", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag"];
+const WOCHENTAGE = ["", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
 const RHYTHMEN = { 1: "jede Woche", 2: "alle 2 Wochen", 3: "alle 3 Wochen", 4: "alle 4 Wochen", 8: "alle 8 Wochen" };
 /** "Bezirk 1, Montag, alle 2 Wochen", soweit schon bekannt */
 export const angaben = ({ bezirk, tag, wochen, text }) => [bezirk, WOCHENTAGE[tag], RHYTHMEN[wochen], text].filter(Boolean).join(", ");
@@ -151,7 +151,7 @@ const kurzdatum = (tag) => `${WOCHENTAGE[wochentag(tag)].slice(0, 2)} ${tag.spli
  * tonnen: [{ art, bezirk, tag, wochen, start, plaene, offen }], plaene sind die noch möglichen
  * Pläne der Kommune, offen die Tage in Feiertagswochen ohne Antwort.
  */
-export function schreibeMail({ ort, adresse, jahr, tonnen, fertig }) {
+export function schreibeMail({ ort, strasse = "", adresse, jahr, tonnen, fertig }) {
   const bekannt = tonnen.map((t) => ["Abfuhr: " + t.art, angaben(t)].filter(Boolean).join(", "));
   const fragen = [];
   if (fertig) fragen.push("Stimmen diese Angaben für meine Adresse?");
@@ -172,7 +172,7 @@ export function schreibeMail({ ort, adresse, jahr, tonnen, fertig }) {
   // Im Postfach des Rathauses soll sofort klar sein, wohin die E-Mail gehört.
   const weiter = adresse.startsWith("abfall") ? [] : ["bitte leiten Sie diese E-Mail an die Abfallberatung weiter.", ""];
   const text = ["Guten Tag,", "", ...weiter, `${weiter.length ? "Ich" : "ich"} möchte mir die Abfuhrtermine ${jahr} in meinen Kalender eintragen und brauche dafür Ihre Hilfe.`, "",
-    "Straße und Hausnummer: ", `Ort: ${ort}`, ...bekannt, "", ...fragen.map((f) => `- ${f}`), "", "Vielen Dank und freundliche Grüße", ""].join("\r\n");
+    `Straße und Hausnummer: ${strasse && strasse + " "}`, `Ort: ${ort}`, ...bekannt, "", ...fragen.map((f) => `- ${f}`), "", "Vielen Dank und freundliche Grüße", ""].join("\r\n");
   return { betreff, text, url: `mailto:${adresse}?subject=${encodeURIComponent(betreff)}&body=${encodeURIComponent(text)}` };
 }
 

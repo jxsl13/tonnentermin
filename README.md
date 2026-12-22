@@ -1,7 +1,15 @@
 # Tonnentermin
 
-Fragt Schritt für Schritt ab, wann die Müllabfuhr kommt, und erzeugt daraus eine Kalenderdatei (ICS) mit Erinnerung.
-Für die 24 Orte im Kreis Steinfurt. Eine statische Seite ohne Server, Build und Abhängigkeiten: Alles wird im Browser berechnet.
+Ort und Straße wählen, fertig: Die Seite holt alle Abfuhrtermine und erzeugt eine Kalenderdatei (ICS) mit Erinnerung.
+Für die 24 Orte im Kreis Steinfurt. Eine statische Seite ohne eigenen Server, Build und Abhängigkeiten.
+
+## Woher die Termine kommen
+
+1. **Live** aus der [Terminabfrage der EGST](https://www.egst.de/de/abfallabholung/) (`api.abfall.io`). Der Browser fragt sie direkt, ohne Anmeldung: Tonnen je Straße, dazu Schadstoffmobil, Grünabfall, Sperrmüll und anderes, was es im Ort gibt.
+2. **Berichtigt** nach `KORREKTUREN` in `docs/daten.js`, wo die Abfrage nachweislich vom Original der Kommune abweicht. Behebt die EGST einen Fehler, greift die Korrektur nicht mehr.
+3. **Aus diesem Repository** (`KALENDER` in `docs/daten.js`), was die Abfrage nicht kennt, etwa große Container. Diese Daten springen auch ein, wenn der Dienst ausfällt oder eine Straße fehlt. Dann fragt die Seite nach Wochentag, Rhythmus oder Bezirk.
+
+Die Schnittstelle ist nicht dokumentiert und kann sich ändern. Dann bleibt die Seite mit den eigenen Daten benutzbar.
 
 ## Auf GitHub Pages veröffentlichen
 
@@ -22,7 +30,8 @@ npm test    # braucht Node 20 oder neuer
 
 | Datei | Inhalt |
 |---|---|
-| `docs/daten.js` | Orte, Telefonnummern, E-Mail-Adressen, Kalender der Kommunen mit allen Verschiebungen |
+| `docs/daten.js` | Orte, Telefonnummern, E-Mail-Adressen, Kalender der Kommunen mit allen Verschiebungen, Korrekturen |
+| `docs/live.js` | Live-Abfrage: Straßen, Termine, Korrekturen |
 | `docs/logik.js` | Feiertage in NRW, Abfuhrtage, Serien, E-Mail-Text, Kalenderdatei |
 | `docs/app.js` | Abfrage und Jahresplan |
 | `test/` | Tests für Daten und Logik |
@@ -31,7 +40,7 @@ npm test    # braucht Node 20 oder neuer
 ## Regeln
 
 - Jeder Schritt zeigt nur, was zu den bisherigen Antworten passt. Schritte mit nur einer Möglichkeit entfallen.
-- Liegt der Kalender der Kommune vor, sind alle Verschiebungen enthalten, und es bleibt höchstens die Frage nach Wochentag, Rhythmus oder Bezirk.
+- Ohne Live-Abfrage gilt: Liegt der Kalender der Kommune vor, sind alle Verschiebungen enthalten, und es bleibt höchstens die Frage nach Wochentag, Rhythmus oder Bezirk.
 - Sonst fragt die Seite in jeder Woche mit Feiertag und in der Woche von Rosenmontag nach. Sie rät nie, denn Kommunen verschieben unterschiedlich, auch Tage vor dem Feiertag. "Weiß ich nicht" legt einen Hinweis auf den frühesten möglichen Tag.
 - Jeder Schritt zeigt Kalender, Telefon und E-Mail. Als Adresse dienen nur Sammelpostfächer, nie einzelne Mitarbeiter. Die E-Mail öffnet sich im Mailprogramm mit fertigem Text und fragt nur, was noch offen ist. Die Seite selbst verschickt nichts.
 - Serien laufen bis Jahresende, bei Beginn im Dezember bis Ende des Folgejahres.
@@ -43,7 +52,7 @@ npm test    # braucht Node 20 oder neuer
 |---|---|
 | Emsdetten | vollständig, 9 Bezirke, auch wegen Rosenmontag verschoben |
 | Hopsten | vollständig, Gelbe Tonne nach Bezirk |
-| Ibbenbüren | vollständig, dazu Papiercontainer, auch wegen Betriebsausflug verschoben |
+| Ibbenbüren | vollständig, dazu Papier- und Restmüllcontainer, auch wegen Betriebsausflug verschoben |
 | Ladbergen | vollständig |
 | Lengerich | vollständig, 6 Abfuhrgebiete |
 | Lotte | vollständig, Gelber Sack nach Ortsteil |
@@ -55,13 +64,14 @@ npm test    # braucht Node 20 oder neuer
 | Neuenkirchen | vollständig, Gelber Sack nach Ortsteil |
 | Ochtrup | vollständig, 7 Bezirke, der Wochentag reicht |
 | Altenberge | vollständig (EGST), Papier nach Gebiet, im Außenbereich alle 8 Wochen |
-| Laer, Lienen, Mettingen, Recke | vollständig (EGST) |
+| Laer, Lienen, Mettingen | vollständig (EGST) |
+| Recke | vollständig (EGST), Januar bis Juni zusätzlich mit dem Kalender der Gemeinde verglichen |
 | Nordwalde | vollständig (EGST), die Gelbe Tonne am 6. November fehlt dort und stammt aus dem Kalender der Gemeinde |
 | Saerbeck | vollständig (EGST), Gelb im März auch ohne Feiertag vorgezogen |
 | Westerkappeln | vollständig (EGST), Gelber Sack nördlich und südlich der L599/L595 |
 | Wettringen | vollständig (EGST), zwei Punkte offen, siehe unten |
 | Rheine | vollständig (EGST, alle 1.100 Adressen), Papier und Gelb nach dem nächsten Termin |
-| Greven | vollständig (EGST, alle 435 Adressen), Papier einmal im Monat |
+| Greven | vollständig (EGST, alle 435 Adressen), Papier einmal im Monat. Die Stadt zeigte am 22.12.2026 noch den Kalender 2026 |
 
 "EGST" heißt: abgelesen aus der [Terminabfrage der EGST](https://www.egst.de/de/abfallabholung/), weil kein lesbarer Kalender der Gemeinde vorlag.
 
@@ -70,9 +80,9 @@ Offen in Wettringen:
 - Für Papier nennt die EGST Sonntag, 14. November, dafür fehlt Donnerstag, 14. Oktober. Eingetragen ist der Oktobertermin mit Hinweis.
 - 2026 fuhr die Außentour bei Restmüll und Papier freitags. Für 2027 nennt die EGST auch dort Donnerstag.
 
-Für große Container und nach Ablauf eines Kalenders fragt die Seite nach.
+Termine für große Container veröffentlicht bisher nur Ibbenbüren. Überall sonst fragt die Seite danach, ebenso nach Ablauf eines Kalenders.
 
-Der Abgleich mit der EGST (22.12.2026, teils Stichproben) ergab nur diese Unterschiede. Es gilt jeweils das Original der Kommune:
+Der Abgleich mit der EGST (22.12.2026, 2.571 Adressen, in großen Orten außer Greven und Rheine Stichproben) ergab nur diese Unterschiede. Es gilt jeweils das Original der Kommune, so steht es auch in `KORREKTUREN`:
 
 | Kommune | EGST | Original, so eingetragen |
 |---|---|---|
@@ -81,6 +91,8 @@ Der Abgleich mit der EGST (22.12.2026, teils Stichproben) ergab nur diese Unters
 | Lengerich, Bio montags | 25. Oktober fehlt | 25. Oktober |
 | Lotte-Büren, Gelb | 31. März | 30. März |
 | Nordwalde, Gelb | 6. November fehlt | 6. November |
+
+Ohne Original, nur aus dem Rhythmus geschlossen und deshalb mit Hinweis im Kalender: Wettringen, Papier (14. Oktober statt 14. November) und Rheine, Ahseweg, Papier (4. statt 7. Januar).
 
 ## Kalender ergänzen
 

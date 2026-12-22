@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { KALENDER, ORTE } from "../docs/daten.js";
+import { KALENDER, KORREKTUREN, ORTE } from "../docs/daten.js";
+import { beschreibe, bloecke, buchstaben, gebiete, liste, terminliste, tonnenAus } from "../docs/live.js";
 import { angaben, ausListe, berechne, erkenneSerie, feiertag, heute, plaeneAus, plus, schreibeICS, schreibeMail, trigger, werktage, wochentag } from "../docs/logik.js";
 
 const PLAENE = plaeneAus(KALENDER);
@@ -60,6 +61,16 @@ test("Ibbenbüren entspricht dem PDF", () => {
   vergleiche(plan("Ibbenbüren", "Papiercontainer", 2, 2), "5 19 | 2 16 | 2 16 30 | 13 27 | 11 25 | 8 22 | 6 20 | 3 17 31 | 14 28 | 12 26 | 9 23 | 7 21");
   vergleiche(plan("Ibbenbüren", "Papiercontainer", 1, 4), "4 | 1 | 1 30 | 26 | 24 | 21 | 19 | 16 | 13 | 11 | 8 | 6");
   vergleiche(plan("Ibbenbüren", "Papiercontainer", 2, 4), "5 | 2 | 2 30 | 27 | 25 | 22 | 20 | 17 | 14 | 12 | 9 | 7");
+  // Restmüllcontainer: grün alle 2 Wochen, rot alle 4 Wochen, schwarz jede Woche
+  vergleiche(plan("Ibbenbüren", "Restmüllcontainer", 3, 2), "6 20 | 3 17 | 3 17 31 | 14 28 | 12 26 | 9 23 | 7 21 | 4 18 | 1 15 29 | 13 27 | 10 24 | 8 22");
+  vergleiche(plan("Ibbenbüren", "Restmüllcontainer", 4, 2), "7 21 | 4 18 | 4 18 | 1 15 29 | 13 28 | 10 24 | 8 22 | 5 19 | 2 16 30 | 14 28 | 11 25 | 9 23");
+  vergleiche(plan("Ibbenbüren", "Restmüllcontainer", 3, 4), "20 | 17 | 17 | 14 | 12 | 9 | 7 | 4 | 1 29 | 27 | 24 | 22");
+  vergleiche(plan("Ibbenbüren", "Restmüllcontainer", 4, 4), "21 | 18 | 18 | 15 | 13 | 10 | 8 | 5 | 2 30 | 28 | 25 | 23");
+  const donnerstags = plan("Ibbenbüren", "Restmüllcontainer", 4, 1), gemischt = plan("Ibbenbüren", "Restmüllcontainer", 3, 1);
+  vergleiche(donnerstags, "7 14 21 28 | 4 11 18 25 | 4 11 18 25 | 1 8 15 22 29 | 7 13 20 28 | 3 10 17 24 | 1 8 15 22 29 | 5 12 19 26 | 2 9 16 23 30 | 7 14 21 28 | 4 11 18 25 | 2 9 16 23 30");
+  // Ist in der Woche ein Mittwoch schwarz, gilt der, sonst der Donnerstag.
+  const mittwochs = plan("Ibbenbüren", "Restmüllcontainer", 3, 2).termine;
+  assert.deepEqual(gemischt.termine, donnerstags.termine.map((t) => mittwochs.find((m) => m < t && plus(m, 3) > t) ?? t));
 });
 
 test("Lengerich entspricht dem PDF", () => {
@@ -474,4 +485,82 @@ test("E-Mail nennt Bekanntes und fragt nur nach dem Rest", () => {
   const offen = berechne({ start: "2026-12-23", wochen: 1 }).konflikte.map((k) => k.tag);
   const lang = mail([{ ...t, art: GELB, tag: 3, wochen: 1, start: "2026-12-23", offen }]);
   assert.ok(lang.url.length < 2000, String(lang.url.length));
+});
+
+/* ---------- Live-Abfrage ---------- */
+
+const auswahl = (name, ...o) => `<select size="1" id="${name}_e2" name="${name}" class="awk">\n<option value="0">Bitte auswählen...</option>\n${o.map(([w, t]) => `<option value="${w}">${t}</option>`).join("\n")}</select>`;
+const zeile = (tag, bez) => `<div class="awk-ui-widget-html-termin"><div class="awk-ui-widget-html-termin-wtag">Mo.</div>    <div class="awk-ui-widget-html-termin-tag">${tag}.</div><div class="awk-ui-widget-html-termin-farbe awk-ui-widget-html-termin-farbe-50"><span>&nbsp;</span></div><div class="awk-ui-widget-html-termin-bez">${bez}</div></div>`;
+const monat = (name) => `<div class="awk-ui-widget-html-monat">${name}</div>`;
+
+test("Live: Antworten der Abfrage lesen", () => {
+  assert.deepEqual(liste(auswahl("f_id_strasse", [7, "Aldruper Brink  (ab HNr. 108)"], [8, "M&uuml;hlen &amp; Co"]), "f_id_strasse"), [{ id: "7", name: "Aldruper Brink (ab HNr. 108)" }, { id: "8", name: "Mühlen & Co" }]);
+  assert.equal(liste(auswahl("f_id_strasse"), "f_id_bezirk"), null);
+  const html = monat("März 2027") + zeile("01", "Biomüll") + zeile("06", "Schadstoffmobil (09:00 bis 11:30 Uhr, Sportplatz (Nord) Sportallee)") + monat("April 2027") + zeile("02", "Restmüll 4-Wo");
+  assert.deepEqual(terminliste(html), [
+    { tag: "2027-03-01", name: "Biomüll", hinweis: "" },
+    { tag: "2027-03-06", name: "Schadstoffmobil", hinweis: "09:00 bis 11:30 Uhr, Sportplatz (Nord) Sportallee" },
+    { tag: "2027-04-02", name: "Restmüll 4-Wo", hinweis: "" },
+  ]);
+  assert.throws(() => terminliste(monat("Marz 2027") + zeile("01", "Biomüll")));
+});
+
+test("Live: Fehler des Dienstes kommen als Fehler an", async (t) => {
+  const antworte = (status, text) => t.mock.method(globalThis, "fetch", async () => new Response(text, { status }));
+  antworte(500, "");
+  await assert.rejects(gebiete("Laer"));
+  antworte(200, "<p>Wartung</p>");
+  await assert.rejects(gebiete("Laer"));
+  const gesendet = [];
+  t.mock.method(globalThis, "fetch", async (url, { method, body, credentials }) => {
+    gesendet.push([method, credentials, new URL(url).searchParams.get("waction"), String(body)]);
+    return new Response(url.endsWith("init") ? auswahl("f_id_kommune", [2594, "Laer"]) : auswahl("f_id_strasse", [1071, "alle Straßen"]));
+  });
+  assert.deepEqual(await gebiete("Laer"), { kommune: "2594", strassen: [{ id: "1071", name: "alle Straßen" }] });
+  assert.deepEqual(gesendet, [["POST", "omit", "init", ""], ["POST", "omit", "auswahl_kommune_set", "f_id_kommune=2594"]]);
+});
+
+test("Live: Rhythmus und Verschiebungen stimmen mit unseren Plänen überein", () => {
+  for (const p of PLAENE.filter((x) => x.wochentag && x.wochen && !x.text)) {
+    const b = beschreibe(p.termine);
+    assert.deepEqual([b.tag, b.wochen], [p.wochentag, p.wochen], `${p.ort} ${p.id}`);
+    for (const [ist, soll] of Object.entries(b.verschoben)) assert.equal(p.verschoben[ist], soll, `${p.ort} ${p.id} ${ist}`);
+  }
+  assert.deepEqual(beschreibe(["2027-01-15", "2027-02-19", "2027-03-19", "2027-04-16", "2027-05-21", "2027-06-18"]), { tag: 5, text: "etwa einmal im Monat", verschoben: {} });
+  assert.equal(beschreibe(["2027-03-03", "2027-11-03"]).text, "2 Termine");
+});
+
+test("Live: bekannte Fehler werden berichtigt, behobene nicht angefasst", () => {
+  const HEUTE = "2026-12-22";
+  const namen = { Restmüll: "Restmüll 4-Wo", Biotonne: "Biomüll", Papiertonne: "Papier", [GELB]: "Gelber Sack/Gelbe Tonne" };
+  const lies = (ort, art, tage) => tonnenAus(ort, tage.map((tag) => ({ tag, name: namen[art], hinweis: "" })), KORREKTUREN, HEUTE)[0];
+  for (const k of KORREKTUREN) {
+    const plaene = PLAENE.filter((p) => p.ort === k.ort && p.art === k.art);
+    const betroffen = plaene.filter((p) => k.dazu.every((t) => p.termine.includes(t)) && (!k.bei || p.termine.includes(k.bei)));
+    assert.equal(betroffen.length, 1, `${k.ort} ${k.art}`);
+    const falsch = [...betroffen[0].termine.filter((t) => !k.dazu.includes(t)), ...(k.weg ?? [])].sort();
+    assert.deepEqual(lies(k.ort, k.art, falsch).termine, betroffen[0].termine, `${k.ort} ${k.art}`);
+    // Alle richtigen Pläne des Ortes bleiben, auch der berichtigte, sobald die EGST den Fehler behebt.
+    for (const p of plaene) assert.deepEqual(lies(k.ort, k.art, p.termine).termine, p.termine, `${k.ort} ${p.id}`);
+  }
+});
+
+test("Live: Tonnen und Extras trennen", () => {
+  const t = tonnenAus("Steinfurt", [
+    ["2027-01-05", "Wertstoffsack"], ["2027-01-05", "Restmüll"], ["2027-01-05", "Restmüll 4-Wo"], ["2027-01-09", "Tannenbaumaktion"],
+    ["2027-01-26", "Schadstoffmobil", "8 Uhr, A"], ["2027-01-26", "Schadstoffmobil", "9 Uhr, B"],
+  ].map(([tag, name, hinweis = ""]) => ({ tag, name, hinweis })), KORREKTUREN, "2026-12-22");
+  assert.deepEqual(t.map((x) => [x.art, x.haus]), [[GELB, true], ["Restmüll", true], ["Restmüll", true], ["Tannenbaumaktion", false], ["Schadstoffmobil", false]]);
+  assert.deepEqual([t[4].termine, t[4].hinweise], [["2027-01-26"], { "2027-01-26": "8 Uhr, A\n9 Uhr, B" }]);
+});
+
+test("Live: jede Straße ist in höchstens drei Schritten erreichbar", () => {
+  const strassen = Array.from({ length: 700 }, (_, i) => ({ id: String(i), name: `${"AÄBÖOSÜZ"[i % 8]}weg ${i}` }));
+  const abc = buchstaben(strassen);
+  assert.deepEqual(abc, ["A", "B", "O", "S", "U", "Z"]);
+  const alle = abc.flatMap((b) => bloecke(strassen, b));
+  assert.ok(alle.every((b) => b.length > 0 && b.length <= 24));
+  assert.deepEqual(new Set(alle.flat()), new Set(strassen));
+  assert.equal(buchstaben(strassen.slice(0, 24)), null);
+  assert.equal(bloecke(strassen.slice(0, 24), null).length, 1);
 });

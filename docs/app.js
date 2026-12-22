@@ -1,4 +1,5 @@
-import { KALENDER, ORTE } from "./daten.js";
+import { KALENDER, KORREKTUREN, ORTE } from "./daten.js";
+import { QUELLE, bloecke, buchstaben, gebiete, hausnummern, strassen, termine, tonnenAus } from "./live.js";
 import { angaben, berechne, ende, feiertag, heute, plaeneAus, plus, schreibeICS, schreibeMail, werktage, wochentag } from "./logik.js";
 
 const PLAENE = plaeneAus(KALENDER);
@@ -14,10 +15,13 @@ const ARTEN = [
   { name: "Papiercontainer", farbe: "blau", form: "container", hinweis: "groß, mit 4 Rollen" },
   { name: "Restmüllcontainer", farbe: "grau", form: "container", hinweis: "groß, mit 4 Rollen" },
 ];
+// Was es in manchen Orten zusätzlich gibt, etwa Schadstoffmobil, Grünabfall oder Sperrmüll
+const extra = (name) => ({ name, farbe: /Schadstoff/.test(name) ? "rot" : /Grün|Strauch|Tannen/.test(name) ? "gruen" : "lila", form: "wagen" });
 const FORMEN = {
   tonne: "M9 6h14l1-2h4v3h1v4H5V7zM7 13h20l-2 15H9zM22 29a3 3 0 1 0 6 0 3 3 0 0 0-6 0z",
   sack: "M13 3h6l2 4-2 2c6 3 9 8 9 13 0 5-4 8-12 8S4 27 4 22c0-5 3-10 9-13l-2-2z",
   container: "M3 6h26l1 6H2zM4 14h24l-2 11H6zM6 28a2 2 0 1 0 4 0 2 2 0 0 0-4 0zM22 28a2 2 0 1 0 4 0 2 2 0 0 0-4 0z",
+  wagen: "M1 7h18v15H1zM21 12h6l4 5v5H21zM5 25a3 3 0 1 0 6 0zM22 25a3 3 0 1 0 6 0z",
 };
 const ERINNERUNGEN = [
   { vorher: 1, uhr: "18:00", text: "Am Abend vorher", klein: "um 18 Uhr" },
@@ -31,6 +35,9 @@ let ort = null;
 let tonnen = [];              // fertig beantwortete Tonnen
 let neu = {};                 // die Tonne, nach der gerade gefragt wird
 let erinnerung = ERINNERUNGEN[0];
+let adr = {};                 // { gebiet, buchstabe, block, strasse, nummer, wahl, fertig }
+let angebot = [];             // alles, was die Live-Abfrage zur Adresse kennt
+let selbst = "";              // Grund, warum ohne Live-Abfrage gefragt wird
 let geladen = false;
 
 function el(tag, eigenschaften = {}, ...kinder) {
@@ -39,7 +46,7 @@ function el(tag, eigenschaften = {}, ...kinder) {
   return e;
 }
 const farbvar = (f) => `var(--${f})`;
-const art = (name) => ARTEN.find((a) => a.name === name);
+const art = (name) => ARTEN.find((a) => a.name === name) ?? extra(name);
 const datum = (iso, form) => new Date(iso + "T12:00:00Z").toLocaleDateString("de-DE", { timeZone: "UTC", ...form });
 const lang = (iso) => datum(iso, { weekday: "long", day: "numeric", month: "long" });
 
@@ -74,7 +81,17 @@ function antworte(aenderung) {
 
 /* Ändern verwirft diese Antwort und alle folgenden, denn die hängen davon ab. */
 function zurueck(feld) {
-  if (feld === "ort") { ort = null; tonnen = []; neu = {}; }
+  if (["ort", "gebiet", "buchstabe", "strasse", "nummer"].includes(feld)) {
+    const { gebiet, strasse } = adr;
+    adr = feld === "ort" || feld === "gebiet" ? {} : feld === "nummer" ? { gebiet, strasse } : { gebiet };
+    if (feld === "ort") ort = null;
+    tonnen = ort ? tonnen.filter((t) => !t.live) : [];
+    angebot = [];
+    selbst = "";
+    neu = {};
+    vergissFehler();
+    return weiter(true);
+  }
   const folge = ["art", "tag", "wochen", "bezirk", "start"];
   for (const f of folge.slice(Math.max(0, folge.indexOf(feld)))) delete neu[f];
   delete neu.ergebnis;
@@ -87,6 +104,7 @@ function zurueck(feld) {
 
 function weiter(fokus = false) {
   geladen = false;
+  wartetAuf = "";
   $("schritt").replaceChildren(...naechsterSchritt());
   zeigeAntworten();
   zeichne();
@@ -98,8 +116,95 @@ function weiter(fokus = false) {
   if (oben.getBoundingClientRect().top < 0 || h.getBoundingClientRect().bottom > innerHeight) oben.scrollIntoView({ block: "start" });
 }
 
+/* ---------- Adresse und Termine live abfragen ---------- */
+
+// Jede Antwort wird für den Besuch gemerkt, damit "Ändern" den Dienst nicht noch einmal fragt.
+const vorrat = new Map();
+let wartetAuf = "";
+const vergissFehler = () => { for (const [k, v] of vorrat) if (v.fehler) vorrat.delete(k); };
+
+/** Liefert { wert }, { fehler } oder, solange die Antwort fehlt, { was }. Danach geht es von selbst weiter. */
+function hole(was, laden) {
+  if (!vorrat.has(was)) {
+    vorrat.set(was, { was });
+    laden().then((wert) => ({ wert }), (fehler) => { console.warn(fehler); return { fehler }; })
+      .then((ergebnis) => { vorrat.set(was, ergebnis); if (wartetAuf === was) weiter(true); });
+  }
+  return vorrat.get(was);
+}
+
+function warte({ was, fehler }, text) {
+  if (!fehler) {
+    wartetAuf = was;
+    return [el("h2", {}, text), el("p", { className: "laedt" }, "Das dauert meist nur ein paar Sekunden.")];
+  }
+  return frage("Die Straßensuche antwortet gerade nicht", "Du kommst auch ohne sie zu deinen Terminen.", [
+    knopf("Noch einmal versuchen", "", () => { vergissFehler(); weiter(true); }),
+    knopf("Ohne Straße weitermachen", "Du beantwortest dafür ein paar Fragen zu deinen Tonnen.", () => ohneStrasse("übersprungen")),
+  ], true);
+}
+function ohneStrasse(grund) { selbst = grund; neu = {}; weiter(true); }
+const setze = (aenderung) => () => { Object.assign(adr, aenderung); weiter(true); };
+
+function frageAdresse() {
+  const g = hole(`gebiete ${ort.name}`, () => gebiete(ort.name));
+  if (!g.wert) return warte(g, `Wir holen die Straßen in ${ort.name}`);
+  const { kommune, bezirke } = g.wert;
+  let alle = g.wert.strassen;
+  if (bezirke) {
+    if (bezirke.length === 1) adr.gebiet = bezirke[0];
+    if (!adr.gebiet) return frage(`Wo in ${ort.name} wohnst du?`, "", bezirke.map((b) => knopf(b.name, "", setze({ gebiet: b }))));
+    const s = hole(`strassen ${kommune} ${adr.gebiet.id}`, () => strassen(kommune, adr.gebiet.id));
+    if (!s.wert) return warte(s, `Wir holen die Straßen in ${ort.name}`);
+    alle = s.wert;
+  }
+  if (alle.length === 1) adr.strasse = alle[0];
+  if (!adr.strasse) return frageStrasse(alle);
+
+  const adresse = { kommune, bezirk: adr.gebiet?.id, strasse: adr.strasse.id };
+  const n = hole(`nummern ${Object.values(adresse)}`, () => hausnummern(adresse));
+  if (!n.wert) return warte(n, "Wir holen deine Termine");
+  if (n.wert.length === 1) adr.nummer = n.wert[0];
+  if (!adr.nummer) return frage("Welche Hausnummer hast du?", adr.strasse.name, n.wert.map((x) => knopf(x.name, "", setze({ nummer: x }))));
+
+  adresse.nummer = adr.nummer.id;
+  const t = hole(`termine ${Object.values(adresse)}`, () => termine(adresse, HEUTE, ende(HEUTE)));
+  if (!t.wert) return warte(t, "Wir holen deine Termine");
+  angebot = tonnenAus(ort.name, t.wert, KORREKTUREN, HEUTE).map(({ art: a, name, haus, termine: tage, verschoben, hinweise, ...takt }) => ({
+    art: a, haus, ...takt, live: true, ergebnis: { termine: tage, verschoben, konflikte: [] },
+    plan: { id: `${adr.gebiet?.name ?? ""} ${adr.strasse.name} ${name}`, quelle: QUELLE, termine: tage, verschoben, hinweise },
+  }));
+
+  // Restmüll gibt es mancherorts alle 2 oder alle 4 Wochen, die Abfrage nennt dann beides.
+  const haus = angebot.filter((x) => x.haus);
+  const doppelt = haus.find((x) => !adr.wahl?.[x.art] && haus.filter((y) => y.art === x.art).length > 1);
+  if (doppelt) return frage(`Wie oft wird ${dein(doppelt.art)} geleert?`, "", haus.filter((x) => x.art === doppelt.art)
+    .sort((x, y) => (x.wochen ?? 9) - (y.wochen ?? 9)).map((x) => knopf(RHYTHMEN[x.wochen] ?? angaben(x),
+      ort.name === "Emsdetten" && x.wochen === 4 ? "Tonne mit pinkem Deckel" : `nächste Abfuhr: ${lang(x.plan.termine[0])}`, setze({ wahl: { ...adr.wahl, [x.art]: x.plan.id } }))));
+
+  const reihe = (x) => ARTEN.findIndex((a) => a.name === x.art);
+  tonnen = [...haus.filter((x) => (adr.wahl?.[x.art] ?? x.plan.id) === x.plan.id).sort((x, y) => reihe(x) - reihe(y)), ...tonnen];
+  adr.fertig = true;
+  neu = { fertig: true };
+  return ergebnis();
+}
+
+function frageStrasse(alle) {
+  const fehlt = el("div", { className: "knoepfe" }, knopf("Meine Straße ist nicht dabei", "", () => ohneStrasse("nicht dabei"), { still: true }));
+  const abc = buchstaben(alle);
+  if (abc && !adr.buchstabe) {
+    const schritt = frage("Mit welchem Buchstaben beginnt deine Straße?", "Zum Beispiel A bei „Am Markt“ und B bei „Berliner Straße“.", abc.map((b) => knopf(b, "", setze({ buchstabe: b }))));
+    schritt.at(-1).classList.add("abc");
+    return schritt;
+  }
+  const teile = bloecke(alle, abc && adr.buchstabe);
+  if (teile.length > 1 && adr.block === undefined) return [...frage("Wo steht deine Straße im Alphabet?", "", teile.map((b, i) => knopf(b[0].name, `bis ${b.at(-1).name}`, setze({ block: i })))), fehlt];
+  return [...frage("Welche ist deine Straße?", "", teile[adr.block ?? 0].map((s) => knopf(s.name, "", setze({ strasse: s })))), fehlt];
+}
+
 function naechsterSchritt() {
   if (!ort) return frageOrt();
+  if (!selbst && !adr.fertig) return frageAdresse();
   if (neu.fertig) return ergebnis();
   if (!neu.art) return frageArt();
   const plan = stadtplaene();
@@ -117,7 +222,7 @@ function naechsterSchritt() {
   const jeBezirk = moeglich.length > 1 && new Set(moeglich.map((p) => p.bezirk)).size === moeglich.length;
   if (!neu.wochen && !einzeltage && !jeBezirk) {
     const w = plan.length ? [...new Set(stadtplaene().map((p) => p.wochen))].sort() : [1, 2, 3, 4];
-    if (w.length > 1) return frage("Wie oft kommt die Müllabfuhr?", "", w.map((n) => knopf(RHYTHMEN[n], "", () => antworte({ wochen: n }))), true);
+    if (w.length > 1) return frage("Wie oft kommt die Müllabfuhr?", "", w.map((n) => knopf(RHYTHMEN[n], stadtplaene().find((p) => p.wochen === n)?.text ?? "", () => antworte({ wochen: n }))), true);
     neu.wochen = w[0];
   }
   if (plan.length) {
@@ -154,20 +259,21 @@ function naechsterSchritt() {
   return uebernehmen();
 }
 
-const dein = () => /sack/i.test(neu.art) ? "dein Gelber Sack oder deine Gelbe Tonne" : /container/.test(neu.art) ? `dein ${neu.art}` : /Restmüll/.test(neu.art) ? "deine Restmülltonne" : `deine ${neu.art}`;
+const dein = (a = neu.art) => /sack/i.test(a) ? "dein Gelber Sack oder deine Gelbe Tonne" : /container/.test(a) ? `dein ${a}` : /Restmüll/.test(a) ? "deine Restmülltonne" : `deine ${a}`;
 
 function frage(titel, text, knoepfe, mitHilfe, zwei) {
   return [el("h2", {}, titel), text ? el("p", {}, text) : null, el("div", { className: "knoepfe" + (zwei ? " zwei" : "") }, ...knoepfe), mitHilfe ? hilfe() : null].filter(Boolean);
 }
 /* Wege zur Antwort: Kalender, Telefon und eine E-Mail, in der nur noch die Adresse fehlt */
 const mailadresse = () => ort.mail.join("@");
+const strasse = () => (adr.strasse && adr.strasse.name !== "alle Straßen" ? adr.strasse.name : "");
 function hilfe(fertig) {
   const plaene = fertig ? tonnen.filter((t) => t.plan).map((t) => t.plan) : neu.art ? stadtplaene() : PLAENE.filter((p) => p.ort === ort.name);
   let kalender = plaene.map((p) => (!fertig && neu.art && p.bezirke) || p.quelle);
   if (!kalender.length && !fertig && !/container/i.test(neu.art ?? "")) kalender = [ort.seite ?? { titel: "Abfuhrkalender bei der EGST", url: "https://www.egst.de/de/abfallabholung/" }];
   if (!neu.art && !fertig) kalender = kalender.slice(0, 1);
   const mail = schreibeMail({
-    ort: ort.name, adresse: mailadresse(), jahr: ende(HEUTE).slice(0, 4), fertig,
+    ort: ort.name, strasse: strasse(), adresse: mailadresse(), jahr: ende(HEUTE).slice(0, 4), fertig,
     tonnen: fertig ? tonnen.map((t) => ({ ...t, plaene: t.plan ? [t.plan] : [], offen: t.ergebnis.konflikte.filter((k) => k.wahl === "unklar" && k.tag >= HEUTE).map((k) => k.tag) }))
       : neu.art ? [{ ...neu, plaene, offen: (neu.ergebnis?.konflikte ?? []).filter((k) => !k.wahl).map((k) => k.tag) }] : [],
   });
@@ -177,16 +283,27 @@ function hilfe(fertig) {
     el("ul", {},
       ...[...new Map(kalender.map((l) => [l.url, l])).values()].map((l) => zeile("Nachschauen", l.titel, "", { href: l.url, target: "_blank", rel: "noopener" })),
       zeile(`Abfallberatung ${ort.name} anrufen`, ort.telefon, "", { href: "tel:" + ort.telefon.replace(/\D/g, "") }),
-      zeile("E-Mail schreiben", mailadresse(), "Der Text ist fertig, du ergänzt nur deine Straße.", { href: mail.url })));
+      zeile("E-Mail schreiben", mailadresse(), `Der Text ist fertig, du ergänzt nur deine ${strasse() ? "Hausnummer" : "Straße"}.`, { href: mail.url })));
 }
 
 const frageOrt = () => frage("Wo wohnst du?", "", ORTE.map((o) => knopf(o.name, "", () => { ort = o; weiter(true); })), false, true);
 
+/* Was fehlt noch? live: aus der Abfrage, fertig mit Terminen. uebrig: danach fragt die Seite. */
+const nochMoeglich = () => ({
+  live: angebot.filter((t) => !tonnen.some((x) => x.art === t.art)),
+  uebrig: ARTEN.filter((a) => !tonnen.some((t) => t.art === a.name) && !angebot.some((t) => t.art === a.name)),
+});
+function beschreibung(t) {
+  const text = angaben(t) + (t.tag || t.text ? "" : ", wechselnde Wochentage");
+  return t.live && !t.wochen ? `${t.text}, ${t.plan.termine.length > 1 ? "der nächste " : ""}am ${lang(t.plan.termine[0])}` : text;
+}
+
 function frageArt() {
-  const uebrig = ARTEN.filter((a) => !tonnen.some((t) => t.art === a.name));
-  const schritt = frage(tonnen.length ? "Welche Tonne kommt dazu?" : "Was soll geleert werden?", tonnen.length ? "" : "Fang mit einer an. Weitere fügst du danach hinzu.",
-    uebrig.map((a) => knopf(a.name, a.hinweis, () => antworte({ art: a.name }), { icon: bild(a) })));
-  if (tonnen.length) schritt.push(el("div", { className: "knoepfe" }, knopf("Zurück, keine weitere Tonne", "", () => { neu = { fertig: true }; weiter(true); }, { still: true })));
+  const { live, uebrig } = nochMoeglich();
+  const schritt = frage(tonnen.length ? "Was kommt dazu?" : "Was soll geleert werden?", tonnen.length ? "" : "Fang mit einer an. Weitere fügst du danach hinzu.",
+    [...live.map((t) => knopf(t.art, beschreibung(t), () => { tonnen.push(t); neu = { fertig: true }; weiter(true); }, { icon: bild(art(t.art)) })),
+      ...uebrig.map((a) => knopf(a.name, a.hinweis, () => antworte({ art: a.name }), { icon: bild(a) }))]);
+  if (tonnen.length) schritt.push(el("div", { className: "knoepfe" }, knopf("Zurück, es kommt nichts dazu", "", () => { neu = { fertig: true }; weiter(true); }, { still: true })));
   schritt.push(hilfe());
   return schritt;
 }
@@ -224,8 +341,9 @@ function uebernehmen() {
 function ergebnis() {
   if (!tonnen.length) { neu = {}; return frageArt(); }
   const liste = el("ul", { className: "tonnen" }, ...tonnen.map((t) => {
-    const li = el("li", {}, el("span", {}, t.art, el("small", {}, angaben(t) + (t.tag || t.text ? "" : ", wechselnde Wochentage")),
-      ...Object.entries(t.plan?.hinweise ?? {}).filter(([d]) => d >= HEUTE).map(([d, h]) => el("small", {}, `Am ${lang(d)}: ${h}`))),
+    const li = el("li", {}, el("span", {}, t.art, el("small", {}, beschreibung(t)),
+      // Das Schadstoffmobil hat zu jedem Termin Ort und Uhrzeit. Hier reicht der nächste, der Rest steht im Kalendereintrag.
+      ...Object.entries(t.plan?.hinweise ?? {}).filter(([d]) => d >= HEUTE).sort().slice(0, t.live && !t.haus ? 1 : 9).map(([d, h]) => el("small", {}, `Am ${lang(d)}: ${h.replaceAll("\n", "; ")}`))),
       el("button", { type: "button", onclick: () => { tonnen = tonnen.filter((x) => x !== t); weiter(true); }, ariaLabel: `${t.art} entfernen` }, "Entfernen"));
     li.style.setProperty("--farbe", farbvar(art(t.art).farbe));
     return li;
@@ -233,7 +351,10 @@ function ergebnis() {
   const offen = tonnen.flatMap((t) => (t.ergebnis.pruefen ?? []).filter((d) => d >= HEUTE)).length;
   const teile = [el("h2", {}, geladen ? "Heruntergeladen" : "Fertig, das sind deine Tonnen"),
     geladen ? el("p", {}, "Öffne die Datei und bestätige, dass die Termine in deinen Kalender sollen.") : null, liste];
-  if (tonnen.length < ARTEN.length) teile.push(el("div", { className: "knoepfe" }, knopf("Noch eine Tonne hinzufügen", "", () => { neu = {}; weiter(true); }, { still: true })));
+  const mehr = nochMoeglich(), namen = [...new Set(mehr.live.map((t) => t.art)), ...mehr.uebrig.map((a) => a.name)];
+  if (namen.length) teile.push(el("div", { className: "knoepfe" }, knopf(tonnen.some((t) => t.live) ? "Noch etwas hinzufügen" : "Noch eine Tonne hinzufügen", namen.slice(0, 5).join(", "), () => { neu = {}; weiter(true); }, { still: true })));
+  const bis = ende(HEUTE).slice(0, 4);
+  if (angebot.length && !angebot.some((t) => t.plan.termine.at(-1) >= bis)) teile.push(el("p", { className: "hinweis" }, `Die Termine für ${bis} sind noch nicht veröffentlicht. Komm im neuen Jahr noch einmal wieder.`));
   teile.push(el("h3", {}, "Wann sollen wir dich erinnern?"),
     el("div", { className: "knoepfe zwei" }, ...ERINNERUNGEN.map((e) => knopf(e.text, e.klein, () => { erinnerung = e; weiter(); }, { gewaehlt: e === erinnerung }))));
   if (offen) teile.push(el("p", { className: "hinweis" }, `${offen === 1 ? "Bei einer Abfuhr" : `Bei ${offen} Abfuhren`} in Feiertagswochen steht der Tag noch nicht fest. ${offen === 1 ? "Sie ist" : "Sie sind"} im Jahresplan gestrichelt umrandet, und du bekommst rechtzeitig einen Hinweis.`));
@@ -272,6 +393,11 @@ function zeigeAntworten() {
   const zeilen = [];
   $("einleitung").hidden = Boolean(ort);
   if (ort) zeilen.push(["ort", "Ort", ort.name]);
+  if (adr.gebiet) zeilen.push(["gebiet", "Ortsteil", adr.gebiet.name]);
+  if (selbst) zeilen.push(["strasse", "Straße", selbst]);
+  else if (strasse()) zeilen.push(["strasse", "Straße", strasse()]);
+  else if (adr.buchstabe) zeilen.push(["buchstabe", "Straße mit", adr.buchstabe]);
+  if (strasse() && adr.nummer && !/^alle /i.test(adr.nummer.name)) zeilen.push(["nummer", "Nummer", adr.nummer.name]);
   if (!neu.fertig) {
     if (neu.art) zeilen.push(["art", "Tonne", neu.art]);
     if (neu.tag) zeilen.push(["tag", "Tag", WOCHENTAGE[neu.tag]]);

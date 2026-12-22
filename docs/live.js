@@ -1,0 +1,172 @@
+// Fragt die Termine einer Adresse live bei der Terminabfrage ab, die auch hinter dem Formular auf
+// https://www.egst.de/de/abfallabholung/ steckt. Der Dienst erlaubt Anfragen von fremden Seiten
+// und braucht keine Anmeldung. Er antwortet mit HTML, daher das Lesen mit regulären Ausdrücken:
+// So laufen die Tests ohne Browser. Schlägt etwas fehl, wirft jede Funktion einen Fehler.
+
+import { abstand, plus, wochentag } from "./logik.js";
+
+export const DIENST = "https://api.abfall.io";
+const KEY = "e21758b9c711463552fb9c70ac7d4273"; // steht offen im Quelltext von egst.de
+const ADRESSE = `${DIENST}/?key=${KEY}&modus=d6c5855a62cf32a4dadbc2831f0f295f&waction=`;
+const GEDULD = 12000;
+const MONATE = ["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"];
+
+export const QUELLE = { titel: "Terminabfrage der EGST", url: "https://www.egst.de/de/abfallabholung/" };
+
+async function rufe(aktion, felder = {}) {
+  const antwort = await fetch(ADRESSE + aktion, {
+    method: "POST", body: new URLSearchParams(felder), credentials: "omit", signal: AbortSignal.timeout(GEDULD),
+  });
+  if (!antwort.ok) throw new Error(`Abfrage ${aktion}: ${antwort.status}`);
+  return antwort.text();
+}
+
+/* ---------- Antworten lesen ---------- */
+
+const ZEICHEN = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", auml: "ä", ouml: "ö", uuml: "ü", Auml: "Ä", Ouml: "Ö", Uuml: "Ü", szlig: "ß" };
+const klar = (s) => s.replace(/&(?:#(\d+)|(\w+));/g, (g, n, w) => (n ? String.fromCodePoint(+n) : ZEICHEN[w] ?? g)).replace(/\s+/g, " ").trim();
+
+/** [{ id, name }] einer Auswahlliste, null wenn sie fehlt */
+export function liste(html, name) {
+  const inhalt = html.match(new RegExp(`<select[^>]*name="${name}"[^>]*>([\\s\\S]*?)</select>`))?.[1];
+  if (inhalt === undefined) return null;
+  return [...inhalt.matchAll(/<option[^>]*value="([^"]*)"[^>]*>([^<]*)/g)]
+    .map(([, id, text]) => ({ id, name: klar(text) })).filter((o) => o.id && o.id !== "0");
+}
+
+/** [{ tag, name, hinweis }]: Zeit und Ort stehen beim Schadstoffmobil in Klammern hinter dem Namen. */
+export function terminliste(html) {
+  const termine = [];
+  let monat, tag;
+  for (const m of html.matchAll(/html-monat">([^<]+)<|html-termin-tag">\s*(\d+)\.|html-termin-bez">([^<]*)</g)) {
+    if (m[1]) {
+      const [name, jahr] = klar(m[1]).split(" ");
+      monat = `${jahr}-${String(MONATE.indexOf(name) + 1).padStart(2, "0")}`;
+    } else if (m[2]) tag = `${monat}-${m[2].padStart(2, "0")}`;
+    else {
+      const [, name, hinweis] = klar(m[3]).match(/^(Schadstoffmobil) \((.*)\)$/) ?? [null, klar(m[3]), ""];
+      if (!/^\d{4}-(0[1-9]|1[0-2])-\d\d$/.test(tag)) throw new Error(`Datum nicht lesbar: ${tag}`);
+      termine.push({ tag, name, hinweis });
+    }
+  }
+  return termine;
+}
+
+/* ---------- Anfragen in der Reihenfolge des Formulars ---------- */
+
+let orte;
+const pflicht = (wert, was) => { if (!wert?.length) throw new Error(`${was} fehlt in der Antwort`); return wert; };
+
+/** { bezirke } oder { strassen } eines Ortes */
+export async function gebiete(ort) {
+  orte ??= pflicht(liste(await rufe("init"), "f_id_kommune"), "Ortsliste");
+  const kommune = pflicht(orte.find((o) => o.name === ort)?.id, ort);
+  const html = await rufe("auswahl_kommune_set", { f_id_kommune: kommune });
+  const bezirke = liste(html, "f_id_bezirk");
+  return bezirke?.length ? { kommune, bezirke } : { kommune, strassen: pflicht(liste(html, "f_id_strasse"), "Straßenliste") };
+}
+
+export const strassen = async (kommune, bezirk) =>
+  pflicht(liste(await rufe("auswahl_bezirk_set", { f_id_kommune: kommune, f_id_bezirk: bezirk }), "f_id_strasse"), "Straßenliste");
+
+const adressfelder = ({ kommune, bezirk, strasse }) => ({ f_id_kommune: kommune, ...(bezirk && { f_id_bezirk: bezirk }), f_id_strasse: strasse });
+
+export const hausnummern = async (adresse) =>
+  pflicht(liste(await rufe("auswahl_strasse_set", adressfelder(adresse)), "f_id_strasse_hnr"), "Hausnummern");
+
+/** Alle Termine der Adresse von einem Tag bis zu einem anderen */
+export async function termine(adresse, von, bis) {
+  const felder = { ...adressfelder(adresse), f_id_strasse_hnr: adresse.nummer };
+  const arten = pflicht((await rufe("auswahl_hnr_set", felder)).match(/name="f_abfallarten" value="([\d,]+)"/)?.[1].split(","), "Abfallarten");
+  arten.forEach((a, i) => { felder[`f_id_abfalltyp_${i}`] = a; });
+  return pflicht(terminliste(await rufe("auswahl_fraktionen_set", {
+    ...felder, f_abfallarten_index_max: arten.length, f_abfallarten: arten.join(), f_zeitraum: `${von}-${bis}`.replace(/(\d{4})-(\d\d)-(\d\d)/g, "$1$2$3"),
+  })), "Terminliste");
+}
+
+/* ---------- Aus Terminen werden Tonnen ---------- */
+
+const GELB = "Gelber Sack oder Gelbe Tonne";
+const ARTNAMEN = [[/^Restmüll/, "Restmüll"], [/^Bio/, "Biotonne"], [/^Papier/, "Papiertonne"], [/^(Gelb|Wertstoffsack)/, GELB]];
+
+/**
+ * Wochentag, Rhythmus und Verschiebungen, soweit sie sich an den Terminen ablesen lassen. Das Raster
+ * muss die meisten Tage genau treffen, und die übrigen müssen nah an einem Rastertag liegen.
+ */
+export function beschreibe(tage) {
+  const verschoben = {};
+  let ergebnis = null, meiste = 2;
+  for (const jahr of new Set(tage.map((t) => t.slice(0, 4)))) {
+    const imJahr = tage.filter((t) => t.startsWith(jahr));
+    let beste = null;
+    for (const wochen of [1, 2, 3, 4, 8]) for (const anker of new Set(imJahr.slice(0, 8))) {
+      const takt = 7 * wochen, nahe = Math.min(7, Math.floor(takt / 2)); // Steinfurt zieht Karfreitag eine ganze Woche vor
+      const raster = [];
+      for (let t = plus(anker, -takt * Math.ceil((abstand(anker, imJahr[0]) + nahe) / takt)); abstand(t, imJahr.at(-1)) <= nahe; t = plus(t, takt)) if (abstand(imJahr[0], t) <= nahe) raster.push(t);
+      const treffer = raster.filter((t) => imJahr.includes(t)).length;
+      const paare = imJahr.filter((t) => !raster.includes(t)).map((t) => [t, raster.find((x) => Math.abs(abstand(t, x)) <= nahe && !imJahr.includes(x))]);
+      const passt = paare.every(([, x]) => x) && new Set(paare.map(([, x]) => x)).size === paare.length;
+      if (treffer < 3 || treffer < imJahr.length * 0.6 || !passt || raster.length > imJahr.length + 1) continue;
+      if (!beste || treffer > beste.treffer) beste = { treffer, tag: wochentag(anker), wochen, paare };
+    }
+    if (!beste) continue;
+    for (const [t, x] of beste.paare) verschoben[t] = x;
+    if (imJahr.length > meiste) { meiste = imJahr.length; ergebnis = { tag: beste.tag, wochen: beste.wochen }; }
+  }
+  if (ergebnis) return { ...ergebnis, verschoben };
+  const wt = new Set(tage.map(wochentag));
+  const monatlich = tage.length > 5 && tage.slice(1).every((t, i) => abstand(t, tage[i]) > 20 && abstand(t, tage[i]) < 42);
+  return { ...(monatlich && wt.size === 1 && !wt.has(6) && { tag: [...wt][0] }), text: monatlich ? "etwa einmal im Monat" : tage.length === 1 ? "1 Termin" : `${tage.length} Termine`, verschoben };
+}
+
+/**
+ * Berichtigt bekannte Fehler der Abfrage. weg und dazu sind Tage, bei ist ein Tag, an dem man die
+ * betroffene Tour erkennt. Steht der Fehler nicht mehr in der Antwort, passiert nichts.
+ */
+export function berichtige(ort, tonne, korrekturen, heute) {
+  const tage = new Set(tonne.termine);
+  for (const k of korrekturen) {
+    if (k.ort !== ort || k.art !== tonne.art || (k.bei && !tage.has(k.bei))) continue;
+    const weg = (k.weg ?? []).filter((t) => t >= heute), dazu = k.dazu.filter((t) => t >= heute && !tage.has(t));
+    if (!dazu.length || weg.some((t) => !tage.has(t))) continue;
+    weg.forEach((t) => tage.delete(t));
+    dazu.forEach((t) => { tage.add(t); if (k.hinweis) tonne.hinweise[t] = k.hinweis; });
+  }
+  return { ...tonne, termine: [...tage].sort() };
+}
+
+/**
+ * Fasst die Termine je Abfallart zusammen. haus: gehört in jeden Haushalt und ist vorausgewählt.
+ * Gibt es Restmüll mit zwei Rhythmen, bleiben beide stehen, und die Seite fragt nach.
+ */
+export function tonnenAus(ort, liste, korrekturen, heute) {
+  const gruppen = new Map();
+  for (const { tag, name, hinweis } of liste) {
+    const g = gruppen.get(name) ?? { name, art: ARTNAMEN.find(([m]) => m.test(name))?.[1], tage: new Set(), hinweise: {} };
+    gruppen.set(name, g);
+    g.tage.add(tag);
+    // Das Schadstoffmobil hält am selben Tag manchmal an mehreren Plätzen.
+    if (hinweis) g.hinweise[tag] = [g.hinweise[tag], hinweis].filter(Boolean).join("\n");
+  }
+  return [...gruppen.values()].map((g) => {
+    const tonne = berichtige(ort, { name: g.name, art: g.art ?? g.name, haus: Boolean(g.art), termine: [...g.tage].sort(), hinweise: g.hinweise }, korrekturen, heute);
+    return { ...tonne, ...beschreibe(tonne.termine) };
+  });
+}
+
+/* ---------- Lange Straßenlisten in Schritte teilen ---------- */
+
+const HOECHSTENS = 24;
+const buchstabe = (name) => name.normalize("NFD").replace(/[^a-z]/gi, "")[0]?.toUpperCase() ?? "#";
+const sortiert = (l) => [...l].sort((a, b) => a.name.localeCompare(b.name, "de"));
+
+/** Anfangsbuchstaben, null wenn die Liste auch so übersichtlich ist */
+export function buchstaben(l) {
+  return l.length <= HOECHSTENS ? null : [...new Set(l.map((s) => buchstabe(s.name)))].sort();
+}
+/** Straßen zu einem Buchstaben, in Blöcken von höchstens 24. Ein Block genügt meistens. */
+export function bloecke(l, b) {
+  const s = sortiert(b ? l.filter((x) => buchstabe(x.name) === b) : l);
+  const anzahl = Math.ceil(s.length / HOECHSTENS), je = Math.ceil(s.length / anzahl);
+  return Array.from({ length: anzahl }, (_, i) => s.slice(i * je, (i + 1) * je));
+}

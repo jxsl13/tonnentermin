@@ -1,7 +1,7 @@
 @font-face{font-family:Overpass;src:url(fonts/overpass-latin-wght-normal.woff2) format("woff2");font-weight:100 900;font-display:swap}
 :root{
   --tinte:#1d2b31; --leise:#51636b; --blatt:#fff; --hof:#dfe6e8; --linie:#b9c6cb; --griff:#0b5563;
-  --gelb:#f4b400; --braun:#8b5a2b; --pink:#df4f9b; --blau:#2f7fd1; --grau:#4c5458; --rot:#cf3a2b;
+  --gelb:#f4b400; --braun:#8b5a2b; --pink:#df4f9b; --blau:#2f7fd1; --grau:#4c5458; --rot:#c23425; --gruen:#357a38; --lila:#7a4fa3;
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -21,6 +21,8 @@ a{color:var(--griff)}
 .schritt>p{margin:0 0 1rem;color:var(--leise)}
 .knoepfe{display:grid;gap:.6rem;margin:1rem 0 0}
 .knoepfe.zwei{grid-template-columns:repeat(2,minmax(0,1fr))}
+.knoepfe.abc{grid-template-columns:repeat(auto-fill,minmax(4rem,1fr))}
+.abc .knopf{justify-content:center;font-size:1.25rem;padding:.4rem}
 .knopf{display:flex;align-items:center;gap:.9rem;width:100%;min-height:3.75rem;padding:.6rem 1rem;text-align:left;font:inherit;font-weight:700;color:var(--tinte);background:var(--blatt);border:2px solid var(--leise);border-radius:4px;cursor:pointer;overflow-wrap:anywhere;hyphens:auto}
 .knopf[aria-pressed=true]{border-color:var(--griff);background:#e9f2f3}
 .knopf[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--griff)}
@@ -42,6 +44,9 @@ a{color:var(--griff)}
 .hilfe a{display:block;min-height:3rem;padding:.6rem 0;color:inherit;text-decoration:none;overflow-wrap:anywhere}
 .hilfe a span,.hilfe a small{display:block;font-size:.95rem;color:#40525a}
 .hilfe a strong{color:var(--griff);text-decoration:underline}
+.laedt::after{content:"";display:block;height:6px;margin-top:1.25rem;background:linear-gradient(90deg,var(--griff) 30%,#b9cfd3 0) 0/200% 100%;animation:laden 1.6s ease-in-out infinite alternate}
+@keyframes laden{to{background-position:100% 0}}
+@media (prefers-reduced-motion:reduce){.laedt::after{animation:none}}
 .tonnen{list-style:none;margin:1rem 0 0;padding:0;display:grid;gap:.5rem}
 .tonnen li{display:flex;align-items:center;gap:.8rem;background:var(--blatt);padding:.6rem .6rem .6rem 1rem;border-left:6px solid var(--farbe)}
 .tonnen span{flex:1;font-weight:700}

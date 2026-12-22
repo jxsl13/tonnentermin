@@ -46,8 +46,26 @@ const hoerstel = (art, bezirke) => Object.entries(bezirke).map(([bezirk, termine
 const EGST = { titel: "Abfuhrtermine 2027 bei der EGST", url: "https://www.egst.de/de/abfallabholung/" };
 
 /*
+ * Bekannte Fehler in der Terminabfrage der EGST, Stand 22.12.2026. Die Seite fragt live dort ab und
+ * berichtigt diese Tage nach dem Original der Kommune. weg: falsche Tage, dazu: richtige Tage,
+ * bei: ein Tag, an dem man die betroffene Tour erkennt. Ist der Fehler behoben, bleibt alles, wie es ist.
+ */
+export const KORREKTUREN = [
+  { ort: "Hörstel", art: "Restmüll", bei: "2027-02-23", dazu: ["2027-01-26"] },
+  { ort: "Ladbergen", art: "Restmüll", dazu: ["2027-12-31"] },
+  { ort: "Ladbergen", art: "Biotonne", weg: ["2027-03-16", "2027-03-30"], dazu: ["2027-04-16", "2027-04-30"] },
+  { ort: "Lengerich", art: "Biotonne", bei: "2027-11-08", dazu: ["2027-10-25"] },
+  { ort: "Lotte", art: "Gelber Sack oder Gelbe Tonne", bei: "2027-04-12", weg: ["2027-03-31"], dazu: ["2027-03-30"] },
+  { ort: "Nordwalde", art: "Gelber Sack oder Gelbe Tonne", dazu: ["2027-11-06"] },
+  // Für diese beiden liegt kein Original vor. Der Tag folgt aus dem Rhythmus, deshalb der Hinweis.
+  { ort: "Wettringen", art: "Papiertonne", weg: ["2027-11-14"], dazu: ["2027-10-14"], hinweis: "Bei der EGST steht stattdessen Sonntag, 14. November, vermutlich ein Tippfehler" },
+  { ort: "Rheine", art: "Papiertonne", bei: "2027-02-01", weg: ["2027-01-07"], dazu: ["2027-01-04"], hinweis: "Bei der EGST steht stattdessen Donnerstag, 7. Januar, vermutlich ein Tippfehler" },
+];
+
+/*
  * Kalender der Kommunen für 2027, abgelesen am 22.12.2026 aus den Original-PDFs oder aus der
- * Terminabfrage der EGST.
+ * Terminabfrage der EGST. Die Seite braucht sie für große Container und dann, wenn die
+ * Live-Abfrage ausfällt oder eine Straße dort fehlt.
  *
  * touren:     woche ist der Montag der ersten Abfuhrwoche, tage sind die möglichen
  *             Wochentage (1 = Montag bis 5 = Freitag).
@@ -55,8 +73,8 @@ const EGST = { titel: "Abfuhrtermine 2027 bei der EGST", url: "https://www.egst.
  *             zeigt, nie eine angenommene Feiertagsregel: Ibbenbüren zieht zum Beispiel
  *             auch wegen eines Betriebsausflugs vor.
  *             Weicht eine Tour davon ab, steht verschoben zusätzlich an der Tour.
- * termine:    statt woche, wochen und tage, wenn die Wochentage wechseln: alle Tage von
- *             Januar bis Dezember, je Monat durch | getrennt.
+ * termine:    statt woche, wenn die Wochentage wechseln: alle Tage von Januar bis Dezember,
+ *             je Monat durch | getrennt. wochen und tage nur, wenn sie der Auswahl helfen.
  * text:       erklärt eine Tour, wenn Wochentag und Rhythmus es nicht können.
  * hinweise:   Zusatz zu einem einzelnen Abfuhrtag.
  */
@@ -87,8 +105,19 @@ export const KALENDER = [
     touren: [
       { art: "Papiercontainer", wochen: 2, woche: "2027-01-04", tage: [1, 2] },
       { art: "Papiercontainer", wochen: 4, woche: "2027-01-04", tage: [1, 2] },
+      { art: "Restmüllcontainer", wochen: 2, woche: "2027-01-04", tage: [3, 4] },
+      { art: "Restmüllcontainer", wochen: 4, woche: "2027-01-18", tage: [3, 4] },
+      // Mittwochs wird nur jede zweite Woche gefahren. Wer wöchentlich dran ist, hat dazwischen den Donnerstag.
+      { art: "Restmüllcontainer", wochen: 1, woche: "2027-01-04", tage: [4] },
+      {
+        art: "Restmüllcontainer", wochen: 1, tage: [3], text: "jede zweite Woche am Donnerstag",
+        termine: "6 14 20 28|3 11 17 25|3 11 17 25 31|8 14 22 28|7 12 20 26|3 9 17 23|1 7 15 21 29|4 12 18 26|1 9 15 23 29|7 13 21 27|4 10 18 24|2 8 16 22 30",
+      },
     ],
-    verschoben: { "2027-03-29": "2027-03-30" }, // Ostermontag, die Dienstagstour bleibt
+    verschoben: {
+      "2027-03-29": "2027-03-30", // Ostermontag, die Dienstagstour bleibt
+      "2027-05-06": "2027-05-07", "2027-05-27": "2027-05-28", // Christi Himmelfahrt, Fronleichnam
+    },
   },
   {
     ort: "Ladbergen", jahr: 2027,
