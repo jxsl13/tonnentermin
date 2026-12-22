@@ -21,8 +21,10 @@ a{color:var(--griff)}
 .schritt>p{margin:0 0 1rem;color:var(--leise)}
 .knoepfe{display:grid;gap:.6rem;margin:1rem 0 0}
 .knoepfe.zwei{grid-template-columns:repeat(2,minmax(0,1fr))}
-.knoepfe.abc{grid-template-columns:repeat(auto-fill,minmax(4rem,1fr))}
-.abc .knopf{justify-content:center;font-size:1.25rem;padding:.4rem}
+.suche{display:block;width:100%;min-height:3.75rem;margin:.9rem 0 0;padding:.6rem 1rem;font:inherit;font-size:1.1875rem;font-weight:700;color:var(--tinte);background:var(--blatt);border:2px solid var(--griff);border-radius:4px;-webkit-appearance:none;appearance:none}
+.suche::placeholder{color:var(--leise);font-weight:400;opacity:1}
+.schritt .status{margin:.6rem 0 0;color:var(--leise)}
+.status:empty,.knoepfe:empty{display:none}
 .knopf{display:flex;align-items:center;gap:.9rem;width:100%;min-height:3.75rem;padding:.6rem 1rem;text-align:left;font:inherit;font-weight:700;color:var(--tinte);background:var(--blatt);border:2px solid var(--leise);border-radius:4px;cursor:pointer;overflow-wrap:anywhere;hyphens:auto}
 .knopf[aria-pressed=true]{border-color:var(--griff);background:#e9f2f3}
 .knopf[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--griff)}
@@ -87,6 +89,8 @@ footer p{margin:.25rem 0}
   h1{font-size:1.75rem}
   .einleitung{margin-bottom:1.25rem}
   .antworten button{grid-template-columns:minmax(4.5rem,6rem) minmax(0,1fr) auto}
+  .strassensuche{min-height:36rem;scroll-margin-top:.75rem}
+  .strassensuche h2{scroll-margin-top:.75rem}
   .kalender{position:static;padding:1.25rem 1rem;margin:0 -1rem}
   .kalender.leer{display:none}
   .monate{grid-template-columns:repeat(2,minmax(0,1fr));gap:1.25rem 1.1rem}

@@ -159,19 +159,59 @@ export function tonnenAus(ort, liste, korrekturen, heute) {
   });
 }
 
-/* ---------- Lange Straßenlisten in Schritte teilen ---------- */
+/* ---------- Straße suchen ---------- */
 
-const HOECHSTENS = 24;
-const buchstabe = (name) => name.normalize("NFD").replace(/[^a-z]/gi, "")[0]?.toUpperCase() ?? "#";
-const sortiert = (l) => [...l].sort((a, b) => a.name.localeCompare(b.name, "de"));
+// Zwei Schreibweisen je Wort, damit "Mü", "Mu" und "Mue" dieselbe Straße finden.
+const falte = (s) => s.toLowerCase().replace(/ß/g, "ss");
+const kurz = (s) => falte(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+const lang = (s) => kurz(falte(s).normalize("NFC").replace(/[äöü]/g, (z) => ({ ä: "ae", ö: "oe", ü: "ue" })[z]));
+const woerter = (s) => s.replace(/str(?:\.|(?=[^a-z]|$))/g, "strasse ").match(/[a-z0-9]+/g) ?? [];
+const dicht = (s) => s.replace(/[^a-z0-9]/g, "");
 
-/** Anfangsbuchstaben, null wenn die Liste auch so übersichtlich ist */
-export function buchstaben(l) {
-  return l.length <= HOECHSTENS ? null : [...new Set(l.map((s) => buchstabe(s.name)))].sort();
+const schluessel = new WeakMap();
+function schluesselVon(strasse) {
+  if (!schluessel.has(strasse)) schluessel.set(strasse, [kurz, lang].map((f) => {
+    const w = woerter(f(strasse.name));
+    return w.map((_, i) => w.slice(i).join("")); // ab jedem Wort bis zum Ende: "berlinerstrasse", "strasse"
+  }));
+  return schluessel.get(strasse);
 }
-/** Straßen zu einem Buchstaben, in Blöcken von höchstens 24. Ein Block genügt meistens. */
-export function bloecke(l, b) {
-  const s = sortiert(b ? l.filter((x) => buchstabe(x.name) === b) : l);
-  const anzahl = Math.ceil(s.length / HOECHSTENS), je = Math.ceil(s.length / anzahl);
-  return Array.from({ length: anzahl }, (_, i) => s.slice(i * je, (i + 1) * je));
+
+/** Wie viele Zeichen trennen die Eingabe vom besten Wortanfang? Vertauschte Nachbarn zählen als ein Fehler. */
+function fehler(eingabe, name) {
+  let vorvor, vor = Array.from({ length: name.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= eingabe.length; i++) {
+    const zeile = [i];
+    for (let j = 1; j <= name.length; j++) {
+      zeile[j] = Math.min(vor[j] + 1, zeile[j - 1] + 1, vor[j - 1] + (eingabe[i - 1] === name[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && eingabe[i - 1] === name[j - 2] && eingabe[i - 2] === name[j - 1]) zeile[j] = Math.min(zeile[j], vorvor[j - 2] + 1);
+    }
+    [vorvor, vor] = [vor, zeile];
+  }
+  return Math.min(...vor);
+}
+
+/**
+ * Straßen zu einer Eingabe, die besten zuerst: Name beginnt so, ein Wort beginnt so, kommt darin vor.
+ * Findet sich nichts, wird eine Hausnummer am Ende ignoriert und danach ein Tippfehler verziehen.
+ */
+export function sucheStrassen(alle, eingabe) {
+  const finde = (text, rang) => {
+    const formen = [kurz, lang].map((f) => dicht(f(text).replace(/str\.(?=.*[a-z0-9])/g, "strasse")));
+    if (!formen[0]) return [];
+    return alle.map((s) => ({ s, r: Math.min(...schluesselVon(s).map((anfaenge, i) => rang(formen[i], anfaenge))) }))
+      .filter((x) => x.r < Infinity).sort((a, b) => a.r - b.r || a.s.name.localeCompare(b.s.name, "de")).map((x) => x.s);
+  };
+  const genau = (q, a) => (a[0] === q ? 0 : a[0].startsWith(q) ? 1 : a.some((w) => w.startsWith(q)) ? 2 : q.length > 2 && a[0].includes(q) ? 3 : Infinity);
+  const ungefaehr = (q, a) => {
+    if (q.length < 4) return Infinity;
+    const f = Math.min(...a.map((w) => fehler(q, w)));
+    return f <= (q.length < 8 ? 1 : 2) ? f : Infinity;
+  };
+  const ohneNummer = eingabe.replace(/[\s,]+\d+\s*[a-z]?\s*$/i, "");
+  for (const [text, rang] of [[eingabe, genau], [ohneNummer, genau], [ohneNummer, ungefaehr]]) {
+    const treffer = finde(text, rang);
+    if (treffer.length) return treffer;
+  }
+  return [];
 }

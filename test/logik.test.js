@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { KALENDER, KORREKTUREN, ORTE } from "../docs/daten.js";
-import { beschreibe, bloecke, buchstaben, gebiete, liste, termine, terminliste, tonnenAus } from "../docs/live.js";
+import { beschreibe, gebiete, liste, sucheStrassen, termine, terminliste, tonnenAus } from "../docs/live.js";
 import { angaben, ausListe, berechne, erkenneSerie, feiertag, heute, naechsterBesuch, plaeneAus, plus, schreibeICS, schreibeMail, trigger, werktage, wochentag } from "../docs/logik.js";
 
 const PLAENE = plaeneAus(KALENDER);
@@ -563,15 +563,21 @@ test("Live: Tonnen und Extras trennen", () => {
   assert.deepEqual([t[4].termine, t[4].hinweise], [["2027-01-26"], { "2027-01-26": "8 Uhr, A\n9 Uhr, B" }]);
 });
 
-test("Live: jede Straße ist in höchstens drei Schritten erreichbar", () => {
-  const strassen = Array.from({ length: 700 }, (_, i) => ({ id: String(i), name: `${"AÄBÖOSÜZ"[i % 8]}weg ${i}` }));
-  const abc = buchstaben(strassen);
-  assert.deepEqual(abc, ["A", "B", "O", "S", "U", "Z"]);
-  const alle = abc.flatMap((b) => bloecke(strassen, b));
-  assert.ok(alle.every((b) => b.length > 0 && b.length <= 24));
-  assert.deepEqual(new Set(alle.flat()), new Set(strassen));
-  assert.equal(buchstaben(strassen.slice(0, 24)), null);
-  assert.equal(bloecke(strassen.slice(0, 24), null).length, 1);
+test("Straßensuche verzeiht Schreibweisen und Tippfehler", () => {
+  const namen = ["Berliner Straße", "Bergstraße", "Ackerstr.", "Alte Bergstraße", "Mühlenweg", "Musterweg", "Max-Reger-Weg", "Am Markt", "Marktstraße", "Strontianitweg", "Neue Straße", "Aldruper Brink (ab HNr. 108)", "Aldruper Brink (bis HNr. 91)", "Straße 12"];
+  const alle = namen.map((name, i) => ({ id: String(i), name }));
+  const suche = (t) => sucheStrassen(alle, t).map((s) => s.name);
+  for (const t of ["Berliner Straße", "berliner strasse", "Berliner Str.", "berlinerstr", "  BERLINER  ", "Berliner Straße 55", "Berliner Str. 55 a", "Berlinr Straße", "Berilner", "berliner strase"]) assert.deepEqual(suche(t), ["Berliner Straße"], t);
+  for (const t of ["Mühlen", "Muehlen", "Muhlen", "MÜHLENWEG 3", "Mühlenweg".normalize("NFD")]) assert.deepEqual(suche(t), ["Mühlenweg"], t);
+  assert.deepEqual(suche("max reger"), ["Max-Reger-Weg"]);
+  assert.deepEqual(suche("ackerstraße"), ["Ackerstr."]);
+  assert.deepEqual(suche("stront"), ["Strontianitweg"]);
+  assert.deepEqual(suche("Neue"), ["Neue Straße"]);
+  assert.deepEqual(suche("Straße 12"), ["Straße 12"]);
+  assert.deepEqual(suche("berg"), ["Bergstraße", "Alte Bergstraße"]); // Name vor Wort
+  assert.deepEqual(suche("markt"), ["Marktstraße", "Am Markt"]);
+  assert.equal(suche("Aldruper Brink 5").length, 2);
+  for (const t of ["", "  ", "-", "xyz", "Hamburger Allee"]) assert.deepEqual(suche(t), [], t);
 });
 
 test("Termin zum Auffrischen: am Tag nach dem letzten Termin", () => {

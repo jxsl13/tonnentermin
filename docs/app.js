@@ -1,5 +1,5 @@
 import { KALENDER, KORREKTUREN, ORTE } from "./daten.js";
-import { QUELLE, bloecke, buchstaben, gebiete, hausnummern, strassen, termine, tonnenAus } from "./live.js";
+import { QUELLE, gebiete, hausnummern, strassen, sucheStrassen, termine, tonnenAus } from "./live.js";
 import { angaben, berechne, ende, feiertag, heute, naechsterBesuch, plaeneAus, plus, schreibeICS, schreibeMail, werktage, wochentag } from "./logik.js";
 
 const PLAENE = plaeneAus(KALENDER);
@@ -41,7 +41,7 @@ let ort = null;
 let tonnen = [];              // fertig beantwortete Tonnen
 let neu = {};                 // die Tonne, nach der gerade gefragt wird
 let erinnerung = ERINNERUNGEN[0];
-let adr = {};                 // { gebiet, buchstabe, block, strasse, nummer, wahl, fertig }
+let adr = {};                 // { gebiet, strasse, nummer, wahl, fertig }
 let angebot = [];             // alles, was die Live-Abfrage zur Adresse kennt
 let selbst = "";              // Grund, warum ohne Live-Abfrage gefragt wird
 let auffrischen = false;      // zusätzlicher Termin, um neue Termine zu holen, wenn diese enden
@@ -88,7 +88,7 @@ function antworte(aenderung) {
 
 /* Ändern verwirft diese Antwort und alle folgenden, denn die hängen davon ab. */
 function zurueck(feld) {
-  if (["ort", "gebiet", "buchstabe", "strasse", "nummer"].includes(feld)) {
+  if (["ort", "gebiet", "strasse", "nummer"].includes(feld)) {
     const { gebiet, strasse } = adr;
     adr = feld === "ort" || feld === "gebiet" ? {} : feld === "nummer" ? { gebiet, strasse } : { gebiet };
     if (feld === "ort") ort = null;
@@ -116,8 +116,9 @@ function weiter(fokus = false) {
   zeigeAntworten();
   zeichne();
   if (!fokus) return;
-  const h = $("schritt").querySelector("h2");
-  h.tabIndex = -1;
+  const suche = $("schritt").querySelector("input[type=search]");
+  const h = suche ?? $("schritt").querySelector("h2");
+  if (!suche) h.tabIndex = -1;
   h.focus({ preventScroll: true });
   const oben = $("antworten").childElementCount ? $("antworten") : $("schritt");
   if (oben.getBoundingClientRect().top < 0 || h.getBoundingClientRect().bottom > innerHeight) oben.scrollIntoView({ block: "start" });
@@ -203,17 +204,41 @@ function frageAdresse() {
   return ergebnis();
 }
 
+const VORSCHLAEGE = 8;
+/* Textfeld mit Vorschlägen. Gesucht wird nur in der geladenen Liste, die Eingabe verlässt die Seite nicht. */
 function frageStrasse(alle) {
-  const fehlt = el("div", { className: "knoepfe" }, knopf("Meine Straße ist nicht dabei", "", () => ohneStrasse("nicht dabei"), { still: true }));
-  const abc = buchstaben(alle);
-  if (abc && !adr.buchstabe) {
-    const schritt = frage("Mit welchem Buchstaben beginnt deine Straße?", "Zum Beispiel A bei „Am Markt“ und B bei „Berliner Straße“.", abc.map((b) => knopf(b, "", setze({ buchstabe: b }))));
-    schritt.at(-1).classList.add("abc");
-    return schritt;
-  }
-  const teile = bloecke(alle, abc && adr.buchstabe);
-  if (teile.length > 1 && adr.block === undefined) return [...frage("Wo steht deine Straße im Alphabet?", "", teile.map((b, i) => knopf(b[0].name, `bis ${b.at(-1).name}`, setze({ block: i })))), fehlt];
-  return [...frage("Welche ist deine Straße?", "", teile[adr.block ?? 0].map((s) => knopf(s.name, "", setze({ strasse: s })))), fehlt];
+  const fehlt = knopf("Meine Straße ist nicht dabei", "", () => ohneStrasse("nicht dabei"), { still: true });
+  if (alle.length <= VORSCHLAEGE) return frage("Welche ist deine Straße?", "", [...alle.map((s) => knopf(s.name, "", setze({ strasse: s }))), fehlt]);
+
+  const titel = el("h2", { id: "suchtitel" }, "Wie heißt deine Straße?");
+  const feld = el("input", { type: "search", className: "suche", placeholder: "Straße eintippen", autocomplete: "off", spellcheck: false, enterKeyHint: "search" });
+  const status = el("p", { className: "status" }), vorschlaege = el("div", { className: "knoepfe" });
+  feld.setAttribute("aria-labelledby", titel.id);
+  feld.setAttribute("autocorrect", "off");
+  status.setAttribute("role", "status");
+  let treffer = [];
+  feld.oninput = () => {
+    treffer = sucheStrassen(alle, feld.value);
+    const mehr = treffer.length - VORSCHLAEGE;
+    status.textContent = !feld.value.trim() ? "" : !treffer.length ? "Keine Straße gefunden. Prüfe die Schreibweise oder tippe nur den Anfang."
+      : mehr > 0 ? `${treffer.length} Straßen passen. Tippe weiter, um die Auswahl einzugrenzen.` : treffer.length === 1 ? "Diese Straße passt. Tippe sie an." : "Tippe deine Straße an.";
+    vorschlaege.replaceChildren(...treffer.slice(0, VORSCHLAEGE).map((s) => knopf(s.name, "", setze({ strasse: s }))));
+    // Am Handy verdeckt die Tastatur den unteren Teil: Feld nach oben, damit die Vorschläge zu sehen sind.
+    if (feld.value && matchMedia("(max-width:58rem)").matches && titel.getBoundingClientRect().top > 20) titel.scrollIntoView({ block: "start" });
+  };
+  const schritt = el("div", { className: "strassensuche", onkeydown: (e) => {
+    const ziele = [feld, ...vorschlaege.children], i = ziele.indexOf(document.activeElement);
+    const richtung = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (richtung && i >= 0) { e.preventDefault(); ziele[Math.min(ziele.length - 1, Math.max(0, i + richtung))].focus(); }
+    // Eingabetaste: bei einem einzigen Treffer übernehmen, sonst zum ersten Vorschlag springen.
+    if (e.key === "Enter" && document.activeElement === feld && treffer.length) {
+      e.preventDefault();
+      const gleich = treffer.filter((s) => s.name.toLowerCase() === feld.value.trim().toLowerCase());
+      if (treffer.length === 1 || gleich.length === 1) setze({ strasse: gleich[0] ?? treffer[0] })();
+      else ziele[1].focus();
+    }
+  } }, titel, feld, status, vorschlaege, el("div", { className: "knoepfe" }, fehlt));
+  return [schritt];
 }
 
 function naechsterSchritt() {
@@ -428,7 +453,6 @@ function zeigeAntworten() {
   if (adr.gebiet) zeilen.push(["gebiet", "Ortsteil", adr.gebiet.name]);
   if (selbst) zeilen.push(["strasse", "Straße", selbst]);
   else if (strasse()) zeilen.push(["strasse", "Straße", strasse()]);
-  else if (adr.buchstabe) zeilen.push(["buchstabe", "Straße mit", adr.buchstabe]);
   if (strasse() && adr.nummer && !/^alle /i.test(adr.nummer.name)) zeilen.push(["nummer", "Nummer", adr.nummer.name]);
   if (!neu.fertig) {
     if (neu.art) zeilen.push(["art", "Tonne", neu.art]);
