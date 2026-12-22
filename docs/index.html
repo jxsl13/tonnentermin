@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Tonnentermin: Müllabfuhr im Kalender, Kreis Steinfurt</title>
+<meta name="description" content="Beantworte ein paar Fragen und lade deine Abfuhrtermine mit Erinnerung für den Kalender herunter.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="stil.css">
+</head>
+<body>
+<div class="seite">
+  <main>
+    <h1>Nie wieder die Tonne vergessen</h1>
+    <p class="einleitung" id="einleitung">Tippe an, was auf dich zutrifft. Danach bekommst du deine Abfuhrtermine mit Erinnerung für deinen Kalender.</p>
+    <div id="antworten" class="antworten"></div>
+    <section id="schritt" class="schritt"></section>
+    <noscript>Diese Seite braucht JavaScript.</noscript>
+  </main>
+  <section class="kalender" id="kalender" aria-labelledby="kaltitel">
+    <header><h2 id="kaltitel"></h2><p id="naechster"></p></header>
+    <div id="monate" class="monate"></div>
+    <ul id="legende" class="legende"></ul>
+  </section>
+</div>
+<footer>
+  <p>Privates Angebot, nicht von der EGST oder den Kommunen. Alle Termine ohne Gewähr. <span id="quelle"></span></p>
+  <p id="recht"></p>
+</footer>
+<script src="app.js" type="module"></script>
+</body>
+</html>

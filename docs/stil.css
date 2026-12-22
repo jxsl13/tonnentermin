@@ -1,0 +1,79 @@
+@font-face{font-family:Overpass;src:url(fonts/overpass-latin-wght-normal.woff2) format("woff2");font-weight:100 900;font-display:swap}
+:root{
+  --tinte:#1d2b31; --leise:#51636b; --blatt:#fff; --hof:#dfe6e8; --linie:#b9c6cb; --griff:#0b5563;
+  --gelb:#f4b400; --braun:#8b5a2b; --pink:#df4f9b; --blau:#2f7fd1; --grau:#4c5458; --rot:#cf3a2b;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--hof);color:var(--tinte);font:400 1.0625rem/1.5 Overpass,system-ui,sans-serif}
+.seite{display:grid;grid-template-columns:minmax(20rem,29rem) minmax(0,1fr);max-width:80rem;margin:0 auto;gap:2.5rem;padding:2.5rem 1.5rem 1.5rem;align-items:start}
+h1{font-size:2.125rem;line-height:1.14;font-weight:800;letter-spacing:-.015em;margin:0 0 .75rem;text-wrap:balance}
+.einleitung{margin:0 0 1.75rem;color:var(--leise)}
+a{color:var(--griff)}
+.antworten{margin:0 0 1.5rem;display:grid;gap:2px}
+.antworten:empty{display:none}
+.antworten button{display:grid;grid-template-columns:7.5rem 1fr auto;gap:.6rem;align-items:center;width:100%;min-height:3rem;text-align:left;font:inherit;color:inherit;background:#eef3f4;border:0;padding:.4rem .9rem;cursor:pointer}
+.antworten .was{color:var(--leise)}
+.antworten .wert{font-weight:700}
+.antworten .aendern{color:var(--griff);text-decoration:underline}
+.schritt h2{font-size:1.625rem;line-height:1.2;font-weight:800;margin:0 0 .4rem;outline:0;text-wrap:balance}
+.schritt h3{font-size:1.125rem;margin:1.75rem 0 .6rem}
+.schritt>p{margin:0 0 1rem;color:var(--leise)}
+.knoepfe{display:grid;gap:.6rem;margin:1rem 0 0}
+.knoepfe.zwei{grid-template-columns:repeat(2,minmax(0,1fr))}
+.knopf{display:flex;align-items:center;gap:.9rem;width:100%;min-height:3.75rem;padding:.6rem 1rem;text-align:left;font:inherit;font-weight:700;color:var(--tinte);background:var(--blatt);border:2px solid var(--leise);border-radius:4px;cursor:pointer;overflow-wrap:anywhere;hyphens:auto}
+.knopf[aria-pressed=true]{border-color:var(--griff);background:#e9f2f3}
+.knopf[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--griff)}
+.knopf small{display:block;font-size:.95rem;font-weight:400;color:var(--leise)}
+.knopf svg{width:2.4rem;height:2.4rem;flex:none;fill:var(--farbe)}
+.knopf.still{background:transparent;border-style:dashed}
+.knopf.haupt{justify-content:center;text-align:center;background:var(--griff);border-color:var(--griff);color:#fff;font-size:1.1875rem;min-height:4.25rem;margin-top:1.75rem}
+@media (hover:hover){
+  .knopf:hover{border-color:var(--griff);background:#e9f2f3}
+  .knopf.haupt:hover{background:#083f4a}
+  .antworten button:hover{background:#fff}
+}
+.hilfe{background:#cfdadd;padding:.9rem 1rem;margin:1.25rem 0 0!important;color:var(--tinte)!important}
+.hilfe a{font-weight:700;white-space:nowrap}
+.tonnen{list-style:none;margin:1rem 0 0;padding:0;display:grid;gap:.5rem}
+.tonnen li{display:flex;align-items:center;gap:.8rem;background:var(--blatt);padding:.6rem .6rem .6rem 1rem;border-left:6px solid var(--farbe)}
+.tonnen span{flex:1;font-weight:700}
+.tonnen small{display:block;font-weight:400;font-size:.95rem;color:var(--leise)}
+.tonnen button{font:inherit;min-height:2.75rem;padding:.2rem .7rem;border:0;background:none;color:var(--griff);text-decoration:underline;cursor:pointer}
+.punkt{width:.95rem;height:.95rem;border-radius:50%;background:var(--farbe);flex:none}
+:focus-visible{outline:3px solid var(--blau);outline-offset:2px}
+
+/* Der Jahresplan, wie er gedruckt am Kühlschrank hängt */
+.kalender{background:var(--blatt);padding:1.75rem 1.75rem 1.5rem;border-top:14px solid var(--tinte);position:sticky;top:1.5rem}
+.kalender header{display:flex;flex-wrap:wrap;align-items:baseline;gap:.25rem 1.25rem;margin-bottom:1.25rem}
+.kalender h2{font-size:3rem;line-height:1;font-weight:900;margin:0;font-variant-numeric:tabular-nums}
+#naechster{margin:0;flex:1 1 16rem}
+.monate{display:grid;grid-template-columns:repeat(auto-fill,minmax(11.5rem,1fr));gap:1.5rem 1.6rem}
+.monat h3{font-size:1rem;margin:0 0 .3rem;padding-bottom:.25rem;border-bottom:2px solid var(--tinte)}
+.tage{display:grid;grid-template-columns:repeat(7,1fr);font-size:.8125rem;font-variant-numeric:tabular-nums;text-align:center}
+.tage>*{height:1.6rem;display:grid;place-items:center;position:relative}
+.wt{color:var(--leise)}
+.so{color:#7c8b91}
+.abfuhr{font-weight:800;isolation:isolate}
+.abfuhr::before{content:"";position:absolute;z-index:-1;width:1.5rem;height:1.5rem;border-radius:50%;background:var(--farben)}
+.abfuhr.hell{color:#fff}
+.abfuhr.verschoben::after{content:"";position:absolute;width:1.75rem;height:1.75rem;border-radius:50%;border:2px dashed var(--tinte)}
+.vorbei{opacity:.42}
+.legende{list-style:none;display:flex;flex-wrap:wrap;gap:.4rem 1.4rem;margin:1.5rem 0 0;padding:0;font-size:.95rem}
+.legende li{display:flex;align-items:center;gap:.5rem}
+.legende .punkt{margin:0}
+.legende .ring{width:1rem;height:1rem;border-radius:50%;border:2px dashed var(--tinte)}
+
+footer{max-width:80rem;margin:0 auto;padding:0 1.5rem 2.5rem;color:var(--leise);font-size:.95rem}
+footer p{margin:.25rem 0}
+#recht a+a{margin-left:1rem}
+@media (max-width:58rem){
+  .seite{grid-template-columns:minmax(0,1fr);gap:2rem;padding:1.25rem 1rem 1rem}
+  h1{font-size:1.75rem}
+  .einleitung{margin-bottom:1.25rem}
+  .antworten button{grid-template-columns:6rem 1fr auto}
+  .kalender{position:static;padding:1.25rem 1rem;margin:0 -1rem}
+  .kalender.leer{display:none}
+  .monate{grid-template-columns:repeat(2,minmax(0,1fr));gap:1.25rem 1.1rem}
+  footer{padding:0 1rem 2rem}
+}

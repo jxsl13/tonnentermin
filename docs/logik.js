@@ -1,0 +1,161 @@
+// Reine Rechenlogik ohne Zugriff auf die Seite, damit sie sich in Node testen lässt.
+// Tage sind Texte wie "2027-01-05": So spielt die Zeitzone des Geräts keine Rolle.
+
+const TAG_MS = 864e5;
+const ms = (iso) => Date.parse(iso + "T00:00:00Z");
+const iso = (zeit) => new Date(zeit).toISOString().slice(0, 10);
+export const plus = (tag, n) => iso(ms(tag) + n * TAG_MS);
+export const abstand = (a, b) => Math.round((ms(a) - ms(b)) / TAG_MS);
+/** 1 = Montag bis 7 = Sonntag */
+export const wochentag = (tag) => new Date(ms(tag)).getUTCDay() || 7;
+
+/** Heutiges Datum in Deutschland, auch wenn das Gerät anders eingestellt ist. */
+export function heute(jetzt = new Date()) {
+  const t = Object.fromEntries(new Intl.DateTimeFormat("en-US", {
+    timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(jetzt).map((p) => [p.type, p.value]));
+  return `${t.year}-${t.month}-${t.day}`;
+}
+
+/* ---------- Feiertage in Nordrhein-Westfalen ---------- */
+
+const FESTE = {
+  "01-01": "Neujahr", "05-01": "Tag der Arbeit", "10-03": "Tag der Deutschen Einheit",
+  "11-01": "Allerheiligen", "12-25": "1. Weihnachtstag", "12-26": "2. Weihnachtstag",
+};
+const BEWEGLICHE = { "-2": "Karfreitag", 1: "Ostermontag", 39: "Christi Himmelfahrt", 50: "Pfingstmontag", 60: "Fronleichnam" };
+
+// Gregorianische Osterformel (Meeus/Jones/Butcher)
+function ostersonntag(j) {
+  const q = Math.floor;
+  const a = j % 19, b = q(j / 100), c = j % 100;
+  const h = (19 * a + b - q(b / 4) - q((8 * b + 13) / 25) + 15) % 30;
+  const l = (32 + 2 * (b % 4) + 2 * q(c / 4) - h - (c % 4)) % 7;
+  const n = h + l - 7 * q((a + 11 * h + 22 * l) / 451) + 114;
+  return iso(Date.UTC(j, q(n / 31) - 1, (n % 31) + 1));
+}
+
+export const feiertag = (tag) =>
+  FESTE[tag.slice(5)] ?? BEWEGLICHE[abstand(tag, ostersonntag(+tag.slice(0, 4)))] ?? "";
+
+function naechsterWerktag(tag, schritt) {
+  do tag = plus(tag, schritt); while (wochentag(tag) === 7 || feiertag(tag));
+  return tag;
+}
+
+// Geprüft werden der Tag selbst und die Woche von Montag bis Freitag.
+function konfliktAm(tag) {
+  const montag = plus(tag, 1 - wochentag(tag));
+  const am = [tag, 0, 1, 2, 3, 4].map((x) => (typeof x === "string" ? x : plus(montag, x))).find(feiertag);
+  return am && { tag, feiertag: feiertag(am), feiertagAm: am, frueher: naechsterWerktag(tag, -1), spaeter: naechsterWerktag(tag, 1) };
+}
+
+/* ---------- Abfuhrtage ---------- */
+
+/** Kommunen planen jedes Jahr neu. Wer im Dezember beginnt, bekommt das Folgejahr dazu. */
+export const ende = (start) => `${+start.slice(0, 4) + (start.slice(5, 7) === "12" ? 1 : 0)}-12-31`;
+
+/**
+ * Rechnet alle Abfuhrtage aus. wahl ordnet Tagen in Feiertagswochen eine Antwort zu:
+ * bleibt, frueher, spaeter, entfaellt oder unklar. Liegt die Abfuhr auf dem Feiertag
+ * selbst und fehlt die Antwort, bleibt wahl im Konflikt leer: Die Seite muss fragen.
+ */
+export function berechne({ start, wochen, wahl = {} }) {
+  const termine = new Set(), verschoben = {}, pruefen = [], konflikte = [];
+  for (let tag = start; tag <= ende(start); tag = plus(tag, 7 * wochen)) {
+    let ziel = tag;
+    const k = konfliktAm(tag);
+    if (k) {
+      k.wahl = wahl[tag] ?? (k.feiertagAm === tag ? "" : "bleibt");
+      konflikte.push(k);
+      if (k.wahl === "entfaellt") continue;
+      if (k.wahl === "frueher") ziel = k.frueher;
+      if (k.wahl === "spaeter") ziel = k.spaeter;
+      if (k.wahl === "unklar") {
+        if (!termine.has(k.frueher)) pruefen.push(k.frueher);
+        termine.add(k.frueher);
+        continue;
+      }
+    }
+    if (termine.has(ziel)) continue;
+    if (ziel !== tag) verschoben[ziel] = tag;
+    termine.add(ziel);
+  }
+  return { termine: [...termine].sort(), verschoben, pruefen, konflikte };
+}
+
+/**
+ * Sucht den Takt (7, 14 oder 28 Tage), der die Termine am besten beschreibt.
+ * Verschobene Tage liegen außerhalb und kommen als Einzeltermine zurück.
+ */
+export function erkenneSerie(termine) {
+  let beste = 0, serie = null;
+  for (const takt of [28, 14, 7]) for (let phase = 0; phase < takt; phase++) {
+    const treffer = termine.filter((t) => (ms(t) / TAG_MS) % takt === phase);
+    if (treffer.length < 3) continue;
+    const anzahl = abstand(treffer.at(-1), treffer[0]) / takt + 1;
+    const guete = 2 * treffer.length - anzahl;
+    if (guete <= beste || guete < termine.length * 0.6) continue;
+    beste = guete;
+    const raster = Array.from({ length: anzahl }, (_, i) => plus(treffer[0], i * takt));
+    serie = { start: treffer[0], takt, anzahl, ausfall: raster.filter((t) => !treffer.includes(t)), einzeln: termine.filter((t) => !treffer.includes(t)) };
+  }
+  return serie ?? { einzeln: termine };
+}
+
+/* ---------- Kalenderdatei nach RFC 5545 ---------- */
+
+// Ganztägige Termine beginnen um 0 Uhr: "am Vortag um 12 Uhr" sind 12 Stunden vorher.
+export function trigger({ vorher, uhr }) {
+  const [h, m] = uhr.split(":").map(Number);
+  const minuten = vorher * 1440 - h * 60 - m;
+  const tage = Math.floor(minuten / 1440), rest = minuten % 1440;
+  const std = Math.floor(rest / 60), min = rest % 60;
+  return "-P" + (tage ? tage + "D" : "") + (rest ? "T" + (std ? std + "H" : "") + (min ? min + "M" : "") : "");
+}
+
+const maskiere = (s) => s.replace(/[\\;,]/g, "\\$&").replace(/\r?\n/g, "\\n");
+const schluessel = (s) => s.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").replace(/[^a-z0-9]+/g, "-");
+
+// Höchstens 75 Bytes je Zeile, ohne ein Zeichen zu zerteilen.
+function falte(zeile) {
+  const zeilen = [];
+  let teil = "", bytes = 0;
+  for (const z of zeile) {
+    const n = new TextEncoder().encode(z).length;
+    if (bytes + n > 75) { zeilen.push(teil); teil = " "; bytes = 1; }
+    teil += z;
+    bytes += n;
+  }
+  return [...zeilen, teil].join("\r\n");
+}
+
+/**
+ * eintraege: [{ id, titel, notiz, termine, verschoben }]
+ * Vergangene Tage entfallen, sonst melden Kalender überfällige Erinnerungen.
+ */
+export function schreibeICS({ ort, eintraege, erinnerung, ab, jetzt = new Date() }) {
+  const z = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Tonnentermin//DE", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", "X-WR-CALNAME:" + maskiere(`Abfuhr ${ort}`)];
+  const stempel = jetzt.toISOString().replace(/[-:]|\.\d+/g, "");
+  const kurz = (tag) => tag.replaceAll("-", "");
+  const termin = (e, teil, tag, regel) => {
+    const alt = !regel && e.verschoben?.[tag];
+    const notiz = (alt ? `Verschoben, regulär wäre ${alt.split("-").reverse().join(".")}.\n` : "") + e.notiz;
+    z.push("BEGIN:VEVENT", `UID:${schluessel(`${ort} ${e.id} ${teil}`)}@tonnentermin`, "DTSTAMP:" + stempel,
+      "DTSTART;VALUE=DATE:" + kurz(tag), "DTEND;VALUE=DATE:" + kurz(plus(tag, 1)), ...(regel ?? []),
+      "SUMMARY:" + maskiere(e.titel), "LOCATION:" + maskiere(ort), "DESCRIPTION:" + maskiere(notiz),
+      "TRANSP:TRANSPARENT", "X-MICROSOFT-CDO-ALLDAYEVENT:TRUE", "X-MICROSOFT-CDO-BUSYSTATUS:FREE");
+    if (erinnerung.vorher) z.push("BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:" + maskiere(e.titel), "TRIGGER:" + trigger(erinnerung), "END:VALARM");
+    z.push("END:VEVENT");
+  };
+  for (const e of eintraege) {
+    const kommende = e.termine.filter((t) => t >= ab);
+    for (const jahr of new Set(kommende.map((t) => t.slice(0, 4)))) {
+      const s = erkenneSerie(kommende.filter((t) => t.startsWith(jahr)));
+      if (s.start) termin(e, `serie ${jahr}`, s.start, [`RRULE:FREQ=WEEKLY;INTERVAL=${s.takt / 7};COUNT=${s.anzahl}`, ...s.ausfall.map((t) => "EXDATE;VALUE=DATE:" + kurz(t))]);
+      for (const t of s.einzeln) termin(e, t, t);
+    }
+  }
+  z.push("END:VCALENDAR");
+  return z.map(falte).join("\r\n") + "\r\n";
+}
