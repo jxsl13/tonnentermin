@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { KALENDER, KORREKTUREN, ORTE } from "../docs/daten.js";
-import { beschreibe, bloecke, buchstaben, gebiete, liste, terminliste, tonnenAus } from "../docs/live.js";
-import { angaben, ausListe, berechne, erkenneSerie, feiertag, heute, plaeneAus, plus, schreibeICS, schreibeMail, trigger, werktage, wochentag } from "../docs/logik.js";
+import { beschreibe, bloecke, buchstaben, gebiete, liste, termine, terminliste, tonnenAus } from "../docs/live.js";
+import { angaben, ausListe, berechne, erkenneSerie, feiertag, heute, naechsterBesuch, plaeneAus, plus, schreibeICS, schreibeMail, trigger, werktage, wochentag } from "../docs/logik.js";
 
 const PLAENE = plaeneAus(KALENDER);
 const plan = (ort, art, wochentag, wochen, bezirk) => PLAENE.find((p) => p.ort === ort && p.art === art && p.wochentag === wochentag && p.wochen === wochen && p.bezirk === bezirk);
@@ -520,6 +520,15 @@ test("Live: Fehler des Dienstes kommen als Fehler an", async (t) => {
   assert.deepEqual(gesendet, [["POST", "omit", "init", ""], ["POST", "omit", "auswahl_kommune_set", "f_id_kommune=2594"]]);
 });
 
+test("Live: noch keine Termine ist kein Ausfall", async (t) => {
+  let antwort = auswahl("f_zeitraum", ["20270101-20271231", "2027"]);
+  t.mock.method(globalThis, "fetch", async (url) => new Response(url.endsWith("auswahl_hnr_set") ? '<input type="hidden" name="f_abfallarten" value="50,161" />' : antwort));
+  const frage = () => termine({ kommune: "1", strasse: "2", nummer: "2" }, "2027-12-31", "2028-12-31");
+  assert.deepEqual(await frage(), []);
+  antwort = "<p>Wartung</p>";
+  await assert.rejects(frage());
+});
+
 test("Live: Rhythmus und Verschiebungen stimmen mit unseren Plänen überein", () => {
   for (const p of PLAENE.filter((x) => x.wochentag && x.wochen && !x.text)) {
     const b = beschreibe(p.termine);
@@ -563,4 +572,29 @@ test("Live: jede Straße ist in höchstens drei Schritten erreichbar", () => {
   assert.deepEqual(new Set(alle.flat()), new Set(strassen));
   assert.equal(buchstaben(strassen.slice(0, 24)), null);
   assert.equal(bloecke(strassen.slice(0, 24), null).length, 1);
+});
+
+test("Termin zum Auffrischen: am Tag nach dem letzten Termin", () => {
+  const H = "2026-12-22", t = (wochen, ...termine) => ({ wochen, termine });
+  assert.deepEqual(naechsterBesuch([t(2, "2026-12-24", "2027-12-30"), t(4, "2027-12-07")], H), { bis: "2027-12-30", tag: "2027-12-31" });
+  // Nur ein halbes Jahr veröffentlicht
+  assert.deepEqual(naechsterBesuch([t(2, "2027-06-17"), t(2, "2027-06-29")], H), { bis: "2027-06-29", tag: "2027-06-30" });
+  // Der Container reicht weiter als die Daten der übrigen Tonnen, die Tannenbaumaktion zählt nicht.
+  assert.deepEqual(naechsterBesuch([t(2, "2027-06-29"), t(1, "2027-12-28"), { termine: ["2027-01-09"], extra: true }], H), { bis: "2027-06-29", tag: "2027-06-30" });
+  assert.deepEqual(naechsterBesuch([t(2, "2027-12-30")], "2027-12-29", "2027-12-31"), { tag: "2028-01-05" });
+  // Mit den echten Plänen: nie vor dem letzten Termin des Ortes
+  for (const o of ORTE) {
+    const plaene = PLAENE.filter((p) => p.ort === o.name), letzter = plaene.map((p) => p.termine.at(-1)).sort().at(-1);
+    assert.deepEqual(naechsterBesuch(plaene, H), { bis: letzter, tag: plus(letzter, 1) }, o.name);
+  }
+  const tonne = { id: "x", titel: "Biotonne", notiz: "", termine: ["2026-12-29", "2027-01-05"] };
+  const extra = { id: "auffrischen", titel: "Holen", notiz: "", termine: ["2027-12-28"], url: "https://a.b/c/#ab=2027-12-28", erinnerung: { vorher: 1, uhr: "18:00" } };
+  const text = schreibeICS({ ort: "Laer", ab: "2027-01-01", erinnerung: { vorher: 0, uhr: "" }, eintraege: [tonne, extra] });
+  assert.ok(!text.includes("20261229") && text.includes("DTSTART;VALUE=DATE:20270105"));
+  assert.equal(text.match(/BEGIN:VALARM/g).length, 1); // ohne Erinnerung an die Tonnen bleibt die für diesen Termin
+  assert.match(text, /URL:https:\/\/a\.b\/c\/#ab=2027-12-28\r\n/);
+  assert.ok(text.indexOf("TRIGGER:-PT6H") > text.indexOf("DTSTART;VALUE=DATE:20271228"));
+  // Eine Fortsetzung im selben Jahr darf die erste Serie nicht ersetzen.
+  const serie = (fortsetzung) => schreibeICS({ ort: "Laer", ab: "2027-07-01", fortsetzung, erinnerung: { vorher: 0 }, eintraege: [{ ...tonne, termine: ["2027-07-06", "2027-07-20", "2027-08-03"] }] }).match(/UID:(.*)@/)[1];
+  assert.deepEqual([serie(false), serie(true)], ["laer-x-serie-2027", "laer-x-serie-2027-ab-2027-07-01"]);
 });

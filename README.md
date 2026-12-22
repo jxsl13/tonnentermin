@@ -45,6 +45,8 @@ npm test    # braucht Node 20 oder neuer
 - Jeder Schritt zeigt Kalender, Telefon und E-Mail. Als Adresse dienen nur Sammelpostfächer, nie einzelne Mitarbeiter. Die E-Mail öffnet sich im Mailprogramm mit fertigem Text und fragt nur, was noch offen ist. Die Seite selbst verschickt nichts.
 - Serien laufen bis Jahresende, bei Beginn im Dezember bis Ende des Folgejahres.
 - Vergangene Tage kommen nicht in die Datei.
+- Die Seite bietet Termine an, so weit die Daten reichen, auch wenn es kein ganzes Jahr ist.
+- Auf Wunsch (Checkbox) enthält die Datei einen Eintrag am Tag nach dem letzten Termin. Er erinnert daran, neue Termine zu holen. Sein Link endet auf diesen Tag, etwa `#ab=2027-12-31`. Dann kommen nur Termine ab diesem Tag in die Datei, damit nichts doppelt im Kalender steht.
 
 ## Stand der Kalender 2027
 

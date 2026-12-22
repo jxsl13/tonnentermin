@@ -75,14 +75,18 @@ export const hausnummern = async (adresse) =>
   pflicht(liste(await rufe("auswahl_strasse_set", adressfelder(adresse)), "f_id_strasse_hnr"), "Hausnummern")
     .map((n) => ({ ...n, name: n.name.replace(/,(?=\S)/g, ", ") })); // "40,40a,42" ließe sich sonst nicht umbrechen
 
-/** Alle Termine der Adresse von einem Tag bis zu einem anderen */
+/** Alle Termine der Adresse von einem Tag bis zu einem anderen, leer, wenn noch keine veröffentlicht sind */
 export async function termine(adresse, von, bis) {
   const felder = { ...adressfelder(adresse), f_id_strasse_hnr: adresse.nummer };
   const arten = pflicht((await rufe("auswahl_hnr_set", felder)).match(/name="f_abfallarten" value="([\d,]+)"/)?.[1].split(","), "Abfallarten");
   arten.forEach((a, i) => { felder[`f_id_abfalltyp_${i}`] = a; });
-  return pflicht(terminliste(await rufe("auswahl_fraktionen_set", {
+  const html = await rufe("auswahl_fraktionen_set", {
     ...felder, f_abfallarten_index_max: arten.length, f_abfallarten: arten.join(), f_zeitraum: `${von}-${bis}`.replace(/(\d{4})-(\d\d)-(\d\d)/g, "$1$2$3"),
-  })), "Terminliste");
+  });
+  const gefunden = terminliste(html);
+  // Eine leere Liste ist nur glaubhaft, wenn das Formular selbst vollständig zurückkommt.
+  if (!gefunden.length) pflicht(liste(html, "f_zeitraum"), "Terminliste");
+  return gefunden;
 }
 
 /* ---------- Aus Terminen werden Tonnen ---------- */

@@ -91,6 +91,21 @@ export function berechne({ start, wochen, wahl = {} }) {
   return { termine: [...termine].sort(), verschoben, pruefen, konflikte };
 }
 
+/**
+ * Wie weit die Termine reichen und wann neue nötig sind: am Tag nach dem letzten.
+ * Endet eine regelmäßige Tonne deutlich früher als die übrigen, weil für sie noch Daten fehlen,
+ * zählt ihr letzter Tag. Gibt es ab dem Tag ab noch gar nichts, lohnt sich ein neuer Versuch in einer Woche.
+ * tonnen: [{ termine, wochen, extra }], extra sind Angebote ohne festen Rhythmus wie das Schadstoffmobil.
+ */
+export function naechsterBesuch(tonnen, tag, ab = tag) {
+  const enden = tonnen.filter((t) => t.termine.length).map((t) => ({ ...t, letzter: t.termine.at(-1) }));
+  const letzter = enden.map((t) => t.letzter).sort().at(-1);
+  if (!letzter || letzter < ab) return { tag: plus(tag, 7) };
+  const zuFrueh = enden.filter((t) => !t.extra && t.letzter >= tag && plus(t.letzter, 14 * (t.wochen ?? 5)) < letzter).map((t) => t.letzter).sort();
+  const bis = zuFrueh.at(-1) ?? letzter;
+  return { bis, tag: plus(bis, 1) };
+}
+
 /** "4 18 | 1 15 | ..." sind die Tage von Januar bis Dezember. */
 export const ausListe = (jahr, text) => text.split("|").flatMap((tage, m) =>
   (tage.match(/\d+/g) ?? []).map((t) => `${jahr}-${String(m + 1).padStart(2, "0")}-${t.padStart(2, "0")}`));
@@ -204,10 +219,12 @@ function falte(zeile) {
 }
 
 /**
- * eintraege: [{ id, titel, notiz, termine, verschoben, hinweise }]
- * Vergangene Tage entfallen, sonst melden Kalender überfällige Erinnerungen.
+ * eintraege: [{ id, titel, notiz, termine, verschoben, hinweise, url, erinnerung }]
+ * erinnerung am Eintrag geht der allgemeinen vor.
+ * Tage vor ab entfallen, sonst melden Kalender überfällige Erinnerungen. fortsetzung gibt den Serien
+ * eine eigene Kennung, damit sie die schon importierten desselben Jahres nicht ersetzen.
  */
-export function schreibeICS({ ort, eintraege, erinnerung, ab, jetzt = new Date() }) {
+export function schreibeICS({ ort, eintraege, erinnerung, ab, fortsetzung, jetzt = new Date() }) {
   const z = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Tonnentermin//DE", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", "X-WR-CALNAME:" + maskiere(`Abfuhr ${ort}`)];
   const stempel = jetzt.toISOString().replace(/[-:]|\.\d+/g, "");
   const kurz = (tag) => tag.replaceAll("-", "");
@@ -216,9 +233,10 @@ export function schreibeICS({ ort, eintraege, erinnerung, ab, jetzt = new Date()
     const notiz = (alt ? `Verschoben, regulär wäre ${alt.split("-").reverse().join(".")}.\n` : "") + (!regel && e.hinweise?.[tag] ? e.hinweise[tag] + "\n" : "") + e.notiz;
     z.push("BEGIN:VEVENT", `UID:${schluessel(`${ort} ${e.id} ${teil}`)}@tonnentermin`, "DTSTAMP:" + stempel,
       "DTSTART;VALUE=DATE:" + kurz(tag), "DTEND;VALUE=DATE:" + kurz(plus(tag, 1)), ...(regel ?? []),
-      "SUMMARY:" + maskiere(e.titel), "LOCATION:" + maskiere(ort), "DESCRIPTION:" + maskiere(notiz),
+      "SUMMARY:" + maskiere(e.titel), "LOCATION:" + maskiere(ort), "DESCRIPTION:" + maskiere(notiz), ...(e.url ? ["URL:" + e.url] : []),
       "TRANSP:TRANSPARENT", "X-MICROSOFT-CDO-ALLDAYEVENT:TRUE", "X-MICROSOFT-CDO-BUSYSTATUS:FREE");
-    if (erinnerung.vorher) z.push("BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:" + maskiere(e.titel), "TRIGGER:" + trigger(erinnerung), "END:VALARM");
+    const wann = e.erinnerung ?? erinnerung;
+    if (wann.vorher) z.push("BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:" + maskiere(e.titel), "TRIGGER:" + trigger(wann), "END:VALARM");
     z.push("END:VEVENT");
   };
   for (const e of eintraege) {
@@ -228,7 +246,7 @@ export function schreibeICS({ ort, eintraege, erinnerung, ab, jetzt = new Date()
       // Tage mit Hinweis brauchen einen eigenen Termin, in der Serie ginge der Text verloren.
       const eigene = kommende.filter((t) => t.startsWith(jahr) && s.start && e.hinweise?.[t] && !s.einzeln.includes(t));
       if (eigene.length) { s.ausfall.push(...eigene); s.einzeln.push(...eigene); }
-      if (s.start) termin(e, `serie ${jahr}`, s.start, [`RRULE:FREQ=WEEKLY;INTERVAL=${s.takt / 7};COUNT=${s.anzahl}`, ...s.ausfall.map((t) => "EXDATE;VALUE=DATE:" + kurz(t))]);
+      if (s.start) termin(e, `serie ${jahr}${fortsetzung ? ` ab ${ab}` : ""}`, s.start, [`RRULE:FREQ=WEEKLY;INTERVAL=${s.takt / 7};COUNT=${s.anzahl}`, ...s.ausfall.map((t) => "EXDATE;VALUE=DATE:" + kurz(t))]);
       for (const t of s.einzeln) termin(e, t, t);
     }
   }

@@ -1,6 +1,6 @@
 import { KALENDER, KORREKTUREN, ORTE } from "./daten.js";
 import { QUELLE, bloecke, buchstaben, gebiete, hausnummern, strassen, termine, tonnenAus } from "./live.js";
-import { angaben, berechne, ende, feiertag, heute, plaeneAus, plus, schreibeICS, schreibeMail, werktage, wochentag } from "./logik.js";
+import { angaben, berechne, ende, feiertag, heute, naechsterBesuch, plaeneAus, plus, schreibeICS, schreibeMail, werktage, wochentag } from "./logik.js";
 
 const PLAENE = plaeneAus(KALENDER);
 const $ = (id) => document.getElementById(id);
@@ -31,6 +31,12 @@ const ERINNERUNGEN = [
 ];
 
 const HEUTE = heute();
+// Der Link im Auffrischtermin endet zum Beispiel auf #ab=2027-12-31. Dann kommen nur Termine ab diesem
+// Tag in die Datei, denn die davor stehen schon im Kalender.
+const LINK = location.hash.match(/^#ab=(\d{4}-\d\d-\d\d)$/)?.[1];
+const NEU = LINK && !Number.isNaN(Date.parse(LINK)) ? LINK : "";
+const AB = NEU > HEUTE ? NEU : HEUTE;
+addEventListener("hashchange", () => location.reload());
 let ort = null;
 let tonnen = [];              // fertig beantwortete Tonnen
 let neu = {};                 // die Tonne, nach der gerade gefragt wird
@@ -38,6 +44,7 @@ let erinnerung = ERINNERUNGEN[0];
 let adr = {};                 // { gebiet, buchstabe, block, strasse, nummer, wahl, fertig }
 let angebot = [];             // alles, was die Live-Abfrage zur Adresse kennt
 let selbst = "";              // Grund, warum ohne Live-Abfrage gefragt wird
+let auffrischen = false;      // zusätzlicher Termin, um neue Termine zu holen, wenn diese enden
 let geladen = false;
 
 function el(tag, eigenschaften = {}, ...kinder) {
@@ -168,8 +175,15 @@ function frageAdresse() {
   if (!adr.nummer) return frage("Welche Hausnummer hast du?", adr.strasse.name, n.wert.map((x) => knopf(x.name, "", setze({ nummer: x }))));
 
   adresse.nummer = adr.nummer.id;
-  const t = hole(`termine ${Object.values(adresse)}`, () => termine(adresse, HEUTE, ende(HEUTE)));
+  const t = hole(`termine ${Object.values(adresse)}`, () => termine(adresse, HEUTE, `${+HEUTE.slice(0, 4) + 1}-12-31`)); // so weit die Daten reichen
   if (!t.wert) return warte(t, "Wir holen deine Termine");
+  if (!t.wert.length) return frage("Für deine Straße gibt es noch keine neuen Termine", "Sie sind noch nicht veröffentlicht. Versuch es in ein paar Tagen noch einmal.", [
+    knopf("Erinnere mich in einer Woche", "Du bekommst einen Kalendereintrag mit Link zu dieser Seite.", (e) => {
+      speichere([auffrischtermin()]);
+      e.currentTarget.querySelector("small").textContent = "Heruntergeladen. Öffne die Datei und bestätige den Eintrag.";
+    }),
+    knopf("Termine selbst eingeben", "Du beantwortest dafür ein paar Fragen zu deinen Tonnen.", () => ohneStrasse("übersprungen"), { still: true }),
+  ], true);
   angebot = tonnenAus(ort.name, t.wert, KORREKTUREN, HEUTE).map(({ art: a, name, haus, termine: tage, verschoben, hinweise, ...takt }) => ({
     art: a, haus, ...takt, live: true, ergebnis: { termine: tage, verschoben, konflikte: [] },
     plan: { id: `${adr.gebiet?.name ?? ""} ${adr.strasse.name} ${name}`, quelle: QUELLE, termine: tage, verschoben, hinweise },
@@ -353,15 +367,30 @@ function ergebnis() {
     geladen ? el("p", {}, "Öffne die Datei und bestätige, dass die Termine in deinen Kalender sollen.") : null, liste];
   const mehr = nochMoeglich(), namen = [...new Set(mehr.live.map((t) => t.art)), ...mehr.uebrig.map((a) => a.name)];
   if (namen.length) teile.push(el("div", { className: "knoepfe" }, knopf(tonnen.some((t) => t.live) ? "Noch etwas hinzufügen" : "Noch eine Tonne hinzufügen", namen.slice(0, 5).join(", "), () => { neu = {}; weiter(true); }, { still: true })));
-  const bis = ende(HEUTE).slice(0, 4);
-  if (angebot.length && !angebot.some((t) => t.plan.termine.at(-1) >= bis)) teile.push(el("p", { className: "hinweis" }, `Die Termine für ${bis} sind noch nicht veröffentlicht. Komm im neuen Jahr noch einmal wieder.`));
+  const besuch = naechster(), voll = (t) => datum(t, { day: "numeric", month: "long", year: "numeric" });
+  const leer = !tonnen.some((t) => t.ergebnis.termine.some((d) => d >= AB));
+  if (leer) teile.push(el("p", { className: "hinweis" }, `Ab dem ${voll(AB)} sind noch keine Termine veröffentlicht. Versuch es in ein paar Tagen noch einmal.`));
+  else if (AB > HEUTE) teile.push(el("p", { className: "hinweis" }, `In die Datei kommen nur Termine ab dem ${voll(AB)}. Die davor hast du schon.`));
   teile.push(el("h3", {}, "Wann sollen wir dich erinnern?"),
     el("div", { className: "knoepfe zwei" }, ...ERINNERUNGEN.map((e) => knopf(e.text, e.klein, () => { erinnerung = e; weiter(); }, { gewaehlt: e === erinnerung }))));
+  const haken = el("input", { type: "checkbox", id: "auffrischen", checked: auffrischen, onchange: () => { auffrischen = haken.checked; weiter(); $("auffrischen").focus({ preventScroll: true }); } });
+  teile.push(el("label", { className: "haken" }, haken, el("span", {}, leer ? "Erinnere mich, es noch einmal zu versuchen" : "Erinnere mich, neue Termine zu holen, wenn diese enden",
+    el("small", {}, `${leer ? "" : `Bisher gibt es Termine bis zum ${voll(besuch.bis)}. `}Du bekommst am ${voll(besuch.tag)} einen eigenen Kalendereintrag mit Link zu dieser Seite.`))));
   if (offen) teile.push(el("p", { className: "hinweis" }, `${offen === 1 ? "Bei einer Abfuhr" : `Bei ${offen} Abfuhren`} in Feiertagswochen steht der Tag noch nicht fest. ${offen === 1 ? "Sie ist" : "Sie sind"} im Jahresplan gestrichelt umrandet, und du bekommst rechtzeitig einen Hinweis.`));
-  const laden = knopf(geladen ? "Noch einmal herunterladen" : "In meinen Kalender übernehmen", "", herunterladen);
+  const laden = knopf(geladen ? "Noch einmal herunterladen" : leer ? "Erinnerung in meinen Kalender übernehmen" : "In meinen Kalender übernehmen", "", herunterladen);
   laden.classList.add("haupt");
-  teile.push(laden, hilfe(true));
+  if (!leer || auffrischen) teile.push(laden);
+  teile.push(hilfe(true));
   return teile.filter(Boolean);
+}
+
+const naechster = () => naechsterBesuch(tonnen.map((t) => ({ termine: t.ergebnis.termine, wochen: t.wochen, extra: t.live && !t.haus })), HEUTE, AB);
+/* Ein eigener Termin, der zurück auf diese Seite führt, sobald die Daten enden. Er erinnert immer. */
+function auffrischtermin() {
+  const { tag, bis } = naechster();
+  const url = `${location.href.split(/[?#]/)[0]}#ab=${bis ? tag : AB}`;
+  return { id: "auffrischen", titel: "Neue Abfuhrtermine holen", url, termine: [tag], erinnerung: erinnerung.vorher ? erinnerung : ERINNERUNGEN[0],
+    notiz: `Öffne ${url} und übernimm die neuen Termine in deinen Kalender. Deine bisherigen Termine bleiben, wie sie sind.` };
 }
 
 function eintraege() {
@@ -376,14 +405,17 @@ function eintraege() {
   });
 }
 
-function herunterladen() {
-  const text = schreibeICS({ ort: ort.name, eintraege: eintraege(), erinnerung, ab: HEUTE });
+function speichere(liste) {
+  const text = schreibeICS({ ort: ort.name, eintraege: liste, erinnerung, ab: AB, fortsetzung: Boolean(NEU) });
   const adresse = URL.createObjectURL(new Blob([text], { type: "text/calendar;charset=utf-8" }));
   const a = el("a", { href: adresse, download: "muellabfuhr.ics" });
   document.body.append(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(adresse), 60000);
+}
+function herunterladen() {
+  speichere([...eintraege(), ...(auffrischen ? [auffrischtermin()] : [])]);
   geladen = true;
   $("schritt").replaceChildren(...ergebnis());
   $("schritt").scrollIntoView({ block: "start" });
@@ -419,12 +451,15 @@ function zeichne() {
     for (const [d, alt] of Object.entries(t.ergebnis.verschoben ?? {})) verschoben.set(d, alt);
   }
   const folge = [...tage.keys()].sort();
-  const jahr = +(folge.at(-1) ?? plus(HEUTE, 31)).slice(0, 4);
+  const letztes = +(folge.at(-1) ?? plus(HEUTE, 31)).slice(0, 4);
   $("kalender").classList.toggle("leer", !folge.length);
-  $("kaltitel").textContent = jahr;
+  $("kaltitel").textContent = letztes;
   $("naechster").textContent = folge.length ? `Nächste Abfuhr: ${lang(folge[0])}, ${tage.get(folge[0]).map((t) => t.art).join(" und ")}` : "Hier erscheinen gleich deine Abfuhrtage.";
 
-  $("monate").replaceChildren(...MONATE.map((name, m) => {
+  // Reichen die Termine ins nächste Jahr, stehen die restlichen Monate dieses Jahres davor.
+  const davor = +HEUTE.slice(0, 4) < letztes ? MONATE.map((_, m) => [+HEUTE.slice(0, 4), m]).slice(+HEUTE.slice(5, 7) - 1) : [];
+  $("monate").replaceChildren(...[...davor, ...MONATE.map((_, m) => [letztes, m])].map(([jahr, m]) => {
+    const name = davor.length ? `${MONATE[m]} ${jahr}` : MONATE[m];
     const gitter = el("div", { className: "tage" }, ...["Mo","Di","Mi","Do","Fr","Sa","So"].map((w) => el("span", { className: "wt" }, w)));
     const versatz = (new Date(Date.UTC(jahr, m, 1)).getUTCDay() + 6) % 7;
     for (let d = 1; d <= new Date(Date.UTC(jahr, m + 1, 0)).getUTCDate(); d++) {
@@ -466,4 +501,5 @@ function zeichne() {
   $("quelle").replaceChildren(...(quellen.size ? ["Quelle: ", ...[...quellen.values()].flatMap((q, i) => [i ? " und " : "", el("a", { href: q.url, rel: "noopener" }, q.titel)]), "."] : []));
 }
 
+if (NEU) $("einleitung").textContent = "Hier holst du dir neue Abfuhrtermine. Tippe wieder an, was auf dich zutrifft.";
 weiter();
