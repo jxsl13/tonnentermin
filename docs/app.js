@@ -1,5 +1,5 @@
 import { KALENDER, ORTE } from "./daten.js";
-import { berechne, feiertag, heute, plaeneAus, plus, schreibeICS, werktage, wochentag } from "./logik.js";
+import { angaben, berechne, ende, feiertag, heute, plaeneAus, plus, schreibeICS, schreibeMail, werktage, wochentag } from "./logik.js";
 
 const PLAENE = plaeneAus(KALENDER);
 const $ = (id) => document.getElementById(id);
@@ -100,12 +100,16 @@ function naechsterSchritt() {
   if (neu.fertig) return ergebnis();
   if (!neu.art) return frageArt();
   const plan = stadtplaene();
-  if (!neu.tag) {
+  // Manche Kommunen nennen einzelne Tage mit wechselndem Wochentag. Dann entscheidet nur der Bezirk.
+  const einzeltage = plan.some((p) => !p.wochentag);
+  if (!neu.tag && !einzeltage) {
     const tage = plan.length ? [...new Set(plan.map((p) => p.wochentag))].sort() : [1, 2, 3, 4, 5];
-    if (tage.length > 1) return frage(`An welchem Tag wird ${dein()} geleert?`, "", tage.map((t) => knopf(WOCHENTAGE[t], "", () => antworte({ tag: t }))), true);
+    const gebiet = (t) => [...new Set(plan.filter((p) => p.wochentag === t).map((p) => p.bezirk))].join(" oder ");
+    const hilft = plan.length && plan.every((p) => p.bezirk) && new Set(tage.map(gebiet)).size > 1;
+    if (tage.length > 1) return frage(`An welchem Tag wird ${dein()} geleert?`, "", tage.map((t) => knopf(WOCHENTAGE[t], hilft ? gebiet(t) : "", () => antworte({ tag: t }))), true);
     neu.tag = tage[0];
   }
-  if (!neu.wochen) {
+  if (!neu.wochen && !einzeltage) {
     const w = plan.length ? [...new Set(stadtplaene().map((p) => p.wochen))].sort() : [1, 2, 3, 4];
     if (w.length > 1) return frage("Wie oft kommt die Müllabfuhr?", "", w.map((n) => knopf(RHYTHMEN[n], "", () => antworte({ wochen: n }))), true);
     neu.wochen = w[0];
@@ -117,6 +121,7 @@ function naechsterSchritt() {
     const p = passend[0];
     neu.ergebnis = { ...p, konflikte: [] };
     neu.plan = p;
+    neu.bezirk = p.bezirk;
     return uebernehmen();
   }
   if (!neu.start) {
@@ -144,14 +149,25 @@ const dein = () => /sack/i.test(neu.art) ? "dein Gelber Sack oder deine Gelbe To
 function frage(titel, text, knoepfe, mitHilfe, zwei) {
   return [el("h2", {}, titel), text ? el("p", {}, text) : null, el("div", { className: "knoepfe" + (zwei ? " zwei" : "") }, ...knoepfe), mitHilfe ? hilfe() : null].filter(Boolean);
 }
-function hilfe() {
-  const tel = ort.telefon;
-  const link = (l) => el("a", { href: l.url, target: "_blank", rel: "noopener" }, l.titel);
-  const [plan] = stadtplaene();
-  const nachschlagen = plan ? [plan.bezirke ?? plan.quelle]
-    : /container/i.test(neu.art) ? [] : [{ titel: "Abfuhrkalender der EGST", url: "https://www.egst.de/de/abfallabholung/" }];
-  return el("p", { className: "hilfe" }, "Du weißt es nicht? ", ...nachschlagen.flatMap((l) => ["Schau hier nach: ", link(l), ". Oder r"]), nachschlagen.length ? "" : "R", "uf die Abfallberatung ", ort.name, " an: ",
-    el("a", { href: "tel:" + tel.replace(/[^\d]/g, "") }, tel), ".");
+/* Wege zur Antwort: Kalender, Telefon und eine E-Mail, in der nur noch die Adresse fehlt */
+const mailadresse = () => ort.mail.join("@");
+function hilfe(fertig) {
+  const plaene = fertig ? tonnen.filter((t) => t.plan).map((t) => t.plan) : neu.art ? stadtplaene() : PLAENE.filter((p) => p.ort === ort.name);
+  let kalender = plaene.map((p) => (!fertig && neu.art && p.bezirke) || p.quelle);
+  if (!kalender.length && !fertig && !/container/i.test(neu.art ?? "")) kalender = [ort.seite ?? { titel: "Abfuhrkalender bei der EGST", url: "https://www.egst.de/de/abfallabholung/" }];
+  if (!neu.art && !fertig) kalender = kalender.slice(0, 1);
+  const mail = schreibeMail({
+    ort: ort.name, adresse: mailadresse(), jahr: ende(HEUTE).slice(0, 4), fertig,
+    tonnen: fertig ? tonnen.map((t) => ({ ...t, plaene: t.plan ? [t.plan] : [], offen: t.ergebnis.konflikte.filter((k) => k.wahl === "unklar" && k.tag >= HEUTE).map((k) => k.tag) }))
+      : neu.art ? [{ ...neu, plaene, offen: (neu.ergebnis?.konflikte ?? []).filter((k) => !k.wahl).map((k) => k.tag) }] : [],
+  });
+  const zeile = (was, wert, klein, eigenschaften) => el("li", {}, el("a", eigenschaften, el("span", {}, was), el("strong", {}, wert), klein ? el("small", {}, klein) : null));
+  return el("section", { className: "hilfe" },
+    el("h3", {}, fertig ? "Stimmt etwas nicht?" : "Du weißt es nicht?"),
+    el("ul", {},
+      ...[...new Map(kalender.map((l) => [l.url, l])).values()].map((l) => zeile("Nachschauen", l.titel, "", { href: l.url, target: "_blank", rel: "noopener" })),
+      zeile(`Abfallberatung ${ort.name} anrufen`, ort.telefon, "", { href: "tel:" + ort.telefon.replace(/\D/g, "") }),
+      zeile("E-Mail schreiben", mailadresse(), "Der Text ist fertig, du ergänzt nur deine Straße.", { href: mail.url })));
 }
 
 const frageOrt = () => frage("Wo wohnst du?", "", ORTE.map((o) => knopf(o.name, "", () => { ort = o; weiter(true); })), false, true);
@@ -161,6 +177,7 @@ function frageArt() {
   const schritt = frage(tonnen.length ? "Welche Tonne kommt dazu?" : "Was soll geleert werden?", tonnen.length ? "" : "Fang mit einer an. Weitere fügst du danach hinzu.",
     uebrig.map((a) => knopf(a.name, a.hinweis, () => antworte({ art: a.name }), { icon: bild(a) })));
   if (tonnen.length) schritt.push(el("div", { className: "knoepfe" }, knopf("Zurück, keine weitere Tonne", "", () => { neu = { fertig: true }; weiter(true); }, { still: true })));
+  schritt.push(hilfe());
   return schritt;
 }
 
@@ -197,7 +214,8 @@ function uebernehmen() {
 function ergebnis() {
   if (!tonnen.length) { neu = {}; return frageArt(); }
   const liste = el("ul", { className: "tonnen" }, ...tonnen.map((t) => {
-    const li = el("li", {}, el("span", {}, t.art, el("small", {}, `${t.bezirk ? t.bezirk + ", " : ""}${WOCHENTAGE[t.tag]}, ${RHYTHMEN[t.wochen].replace(/^./, (b) => b.toLowerCase())}`)),
+    const li = el("li", {}, el("span", {}, t.art, el("small", {}, angaben(t) + (t.tag ? "" : ", wechselnde Wochentage")),
+      ...Object.entries(t.plan?.hinweise ?? {}).filter(([d]) => d >= HEUTE).map(([d, h]) => el("small", {}, `Am ${lang(d)}: ${h}`))),
       el("button", { type: "button", onclick: () => { tonnen = tonnen.filter((x) => x !== t); weiter(true); }, ariaLabel: `${t.art} entfernen` }, "Entfernen"));
     li.style.setProperty("--farbe", farbvar(art(t.art).farbe));
     return li;
@@ -208,21 +226,21 @@ function ergebnis() {
   if (tonnen.length < ARTEN.length) teile.push(el("div", { className: "knoepfe" }, knopf("Noch eine Tonne hinzufügen", "", () => { neu = {}; weiter(true); }, { still: true })));
   teile.push(el("h3", {}, "Wann sollen wir dich erinnern?"),
     el("div", { className: "knoepfe zwei" }, ...ERINNERUNGEN.map((e) => knopf(e.text, e.klein, () => { erinnerung = e; weiter(); }, { gewaehlt: e === erinnerung }))));
-  if (offen) teile.push(el("p", { className: "hilfe" }, `${offen === 1 ? "Bei einer Abfuhr" : `Bei ${offen} Abfuhren`} in Feiertagswochen steht der Tag noch nicht fest. ${offen === 1 ? "Sie ist" : "Sie sind"} im Jahresplan gestrichelt umrandet, und du bekommst rechtzeitig einen Hinweis.`));
+  if (offen) teile.push(el("p", { className: "hinweis" }, `${offen === 1 ? "Bei einer Abfuhr" : `Bei ${offen} Abfuhren`} in Feiertagswochen steht der Tag noch nicht fest. ${offen === 1 ? "Sie ist" : "Sie sind"} im Jahresplan gestrichelt umrandet, und du bekommst rechtzeitig einen Hinweis.`));
   const laden = knopf(geladen ? "Noch einmal herunterladen" : "In meinen Kalender übernehmen", "", herunterladen);
   laden.classList.add("haupt");
-  teile.push(laden);
+  teile.push(laden, hilfe(true));
   return teile.filter(Boolean);
 }
 
 function eintraege() {
   return tonnen.flatMap((t) => {
-    if (t.plan) return [{ id: t.plan.id, titel: t.art, notiz: "Angaben ohne Gewähr. Es gilt der Kalender der Stadt oder Gemeinde.", termine: t.plan.termine, verschoben: t.plan.verschoben }];
+    if (t.plan) return [{ id: t.plan.id, titel: t.art, notiz: "Angaben ohne Gewähr. Es gilt der Kalender der Stadt oder Gemeinde.", termine: t.plan.termine, verschoben: t.plan.verschoben, hinweise: t.plan.hinweise }];
     const { termine, verschoben, pruefen } = t.ergebnis;
     const id = `${t.art} ${t.start} ${t.wochen}`;
     return [
       { id, titel: t.art, notiz: `Selbst eingetragen, ${t.wochen === 1 ? "jede Woche" : `alle ${t.wochen} Wochen`}.`, termine: termine.filter((d) => !pruefen.includes(d)), verschoben },
-      { id: `${id} pruefen`, titel: `${t.art}: Feiertag, Abfuhrtag prüfen`, notiz: `Wegen eines Feiertags kommt die Abfuhr wahrscheinlich an einem anderen Tag. Abfallberatung: ${ort.telefon}`, termine: pruefen },
+      { id: `${id} pruefen`, titel: `${t.art}: Feiertag, Abfuhrtag prüfen`, notiz: `Wegen eines Feiertags kommt die Abfuhr wahrscheinlich an einem anderen Tag. Abfallberatung: ${ort.telefon}, ${mailadresse()}`, termine: pruefen },
     ];
   });
 }

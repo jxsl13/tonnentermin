@@ -91,11 +91,19 @@ export function berechne({ start, wochen, wahl = {} }) {
   return { termine: [...termine].sort(), verschoben, pruefen, konflikte };
 }
 
-/** Macht aus dem Kalender einer Kommune je Tour und Wochentag einen fertigen Plan. */
+/** "4 18 | 1 15 | ..." sind die Tage von Januar bis Dezember. */
+export const ausListe = (jahr, text) => text.split("|").flatMap((tage, m) =>
+  (tage.match(/\d+/g) ?? []).map((t) => `${jahr}-${String(m + 1).padStart(2, "0")}-${t.padStart(2, "0")}`));
+
+/**
+ * Macht aus dem Kalender einer Kommune je Tour und Wochentag einen fertigen Plan.
+ * Bei Touren mit einzelnen Terminen fehlen wochentag und wochen.
+ */
 export function plaeneAus(kalender) {
-  return kalender.flatMap((k) => k.touren.flatMap((t) => t.tage.map((tag) => {
-    const termine = [], verschoben = {};
-    for (let d = plus(t.woche, tag - 1); d <= `${k.jahr}-12-31`; d = plus(d, 7 * t.wochen)) {
+  return kalender.flatMap((k) => k.touren.flatMap((t) => (t.termine ? [undefined] : t.tage).map((tag) => {
+    const verschoben = {};
+    const termine = t.termine ? ausListe(k.jahr, t.termine) : [];
+    if (!t.termine) for (let d = plus(t.woche, tag - 1); d <= `${k.jahr}-12-31`; d = plus(d, 7 * t.wochen)) {
       if (d < `${k.jahr}-01-01`) continue;
       const ziel = k.verschoben[d] ?? d;
       if (ziel !== d) verschoben[ziel] = d;
@@ -104,6 +112,7 @@ export function plaeneAus(kalender) {
     return {
       id: [k.jahr, t.art, t.bezirk, tag, t.wochen].filter(Boolean).join(" "), ort: k.ort, art: t.art, bezirk: t.bezirk,
       wochentag: tag, wochen: t.wochen, termine, verschoben, quelle: k.quelle, bezirke: k.bezirke,
+      hinweise: Object.fromEntries(Object.entries(k.hinweise ?? {}).filter(([d]) => termine.includes(d))),
     };
   })));
 }
@@ -125,6 +134,42 @@ export function erkenneSerie(termine) {
     serie = { start: treffer[0], takt, anzahl, ausfall: raster.filter((t) => !treffer.includes(t)), einzeln: termine.filter((t) => !treffer.includes(t)) };
   }
   return serie ?? { einzeln: termine };
+}
+
+/* ---------- E-Mail an die Abfallberatung ---------- */
+
+const WOCHENTAGE = ["", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag"];
+const RHYTHMEN = { 1: "jede Woche", 2: "alle 2 Wochen", 3: "alle 3 Wochen", 4: "alle 4 Wochen" };
+/** "Bezirk 1, Montag, alle 2 Wochen", soweit schon bekannt */
+export const angaben = ({ bezirk, tag, wochen }) => [bezirk, WOCHENTAGE[tag], RHYTHMEN[wochen]].filter(Boolean).join(", ");
+const kurzdatum = (tag) => `${WOCHENTAGE[wochentag(tag)].slice(0, 2)} ${tag.split("-").reverse().join(".")}`;
+
+/**
+ * Bereitet die E-Mail vor. Sie nennt, was schon bekannt ist, und stellt nur die offenen Fragen.
+ * tonnen: [{ art, bezirk, tag, wochen, start, plaene, offen }], plaene sind die noch möglichen
+ * Pläne der Kommune, offen die Tage in Feiertagswochen ohne Antwort.
+ */
+export function schreibeMail({ ort, adresse, jahr, tonnen, fertig }) {
+  const bekannt = tonnen.map((t) => ["Abfuhr: " + t.art, angaben(t)].filter(Boolean).join(", "));
+  const fragen = [];
+  if (fertig) fragen.push("Stimmen diese Angaben für meine Adresse?");
+  if (!tonnen.length) fragen.push("Wann werden bei mir Restmüll, Biotonne, Papier und Gelber Sack oder Gelbe Tonne abgeholt?", `Welche Termine verschieben sich ${jahr} wegen Feiertagen?`);
+  for (const t of tonnen) {
+    const bezirke = new Set(t.plaene.map((p) => p.bezirk)).size > 1;
+    const einzeltage = t.plaene.some((p) => !p.wochentag);
+    if (!fertig) {
+      if (bezirke) fragen.push("In welchem Bezirk oder Ortsteil liegt meine Adresse?");
+      if (!t.tag && !einzeltage) fragen.push("An welchem Wochentag ist die Abfuhr?");
+      if (!t.wochen && !einzeltage) fragen.push("Wie oft ist die Abfuhr?");
+      if (!t.start && !t.plaene.length) fragen.push("Wann ist die nächste Abfuhr?");
+    }
+    if (t.offen.length) fragen.push(`${fertig ? `${t.art}: ` : ""}Auf welchen Tag fällt die Abfuhr in diesen Feiertagswochen: ${t.offen.map(kurzdatum).join(", ")}?`);
+    else if (!fertig && !t.plaene.length) fragen.push(`Welche Termine verschieben sich ${jahr} wegen Feiertagen?`);
+  }
+  const betreff = `Abfuhrtermine ${jahr} in ${ort}${tonnen.length === 1 ? `: ${tonnen[0].art}` : ""}`;
+  const text = ["Guten Tag,", "", `ich möchte mir die Abfuhrtermine ${jahr} in meinen Kalender eintragen und brauche dafür Ihre Hilfe.`, "",
+    "Straße und Hausnummer: ", `Ort: ${ort}`, ...bekannt, "", ...fragen.map((f) => `- ${f}`), "", "Vielen Dank und freundliche Grüße", ""].join("\r\n");
+  return { betreff, text, url: `mailto:${adresse}?subject=${encodeURIComponent(betreff)}&body=${encodeURIComponent(text)}` };
 }
 
 /* ---------- Kalenderdatei nach RFC 5545 ---------- */
@@ -155,7 +200,7 @@ function falte(zeile) {
 }
 
 /**
- * eintraege: [{ id, titel, notiz, termine, verschoben }]
+ * eintraege: [{ id, titel, notiz, termine, verschoben, hinweise }]
  * Vergangene Tage entfallen, sonst melden Kalender überfällige Erinnerungen.
  */
 export function schreibeICS({ ort, eintraege, erinnerung, ab, jetzt = new Date() }) {
@@ -164,7 +209,7 @@ export function schreibeICS({ ort, eintraege, erinnerung, ab, jetzt = new Date()
   const kurz = (tag) => tag.replaceAll("-", "");
   const termin = (e, teil, tag, regel) => {
     const alt = !regel && e.verschoben?.[tag];
-    const notiz = (alt ? `Verschoben, regulär wäre ${alt.split("-").reverse().join(".")}.\n` : "") + e.notiz;
+    const notiz = (alt ? `Verschoben, regulär wäre ${alt.split("-").reverse().join(".")}.\n` : "") + (!regel && e.hinweise?.[tag] ? e.hinweise[tag] + "\n" : "") + e.notiz;
     z.push("BEGIN:VEVENT", `UID:${schluessel(`${ort} ${e.id} ${teil}`)}@tonnentermin`, "DTSTAMP:" + stempel,
       "DTSTART;VALUE=DATE:" + kurz(tag), "DTEND;VALUE=DATE:" + kurz(plus(tag, 1)), ...(regel ?? []),
       "SUMMARY:" + maskiere(e.titel), "LOCATION:" + maskiere(ort), "DESCRIPTION:" + maskiere(notiz),

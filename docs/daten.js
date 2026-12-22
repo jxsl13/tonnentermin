@@ -1,29 +1,31 @@
-// Telefonnummern der Abfallberatungen laut egst.de, Stand 22.12.2026
+// Telefon und E-Mail der Abfallberatungen laut egst.de, Stand 22.12.2026. Die Adressen sind
+// geteilt, damit einfache Adresssammler sie hier nicht finden.
+// seite: wo der Kalender steht, wenn er unter KALENDER noch fehlt.
 export const ORTE = [
-  { name: "Altenberge", telefon: "02505 82-19" },
-  { name: "Emsdetten", telefon: "02572 922-444" },
-  { name: "Greven", telefon: "02571 9204-00" },
-  { name: "Hopsten", telefon: "05458 9325-24" },
-  { name: "Hörstel", telefon: "05454 911-134" },
-  { name: "Horstmar", telefon: "02558 79-51" },
-  { name: "Ibbenbüren", telefon: "05451 931-6800" },
-  { name: "Ladbergen", telefon: "05485 81-415" },
-  { name: "Laer", telefon: "02554 910-200" },
-  { name: "Lengerich", telefon: "05481 33-508" },
-  { name: "Lienen", telefon: "05483 7396-64" },
-  { name: "Lotte", telefon: "05404 889-53" },
-  { name: "Metelen", telefon: "02556 89-47" },
-  { name: "Mettingen", telefon: "05452 52-30" },
-  { name: "Neuenkirchen", telefon: "05973 926-370" },
-  { name: "Nordwalde", telefon: "02573 929-137" },
-  { name: "Ochtrup", telefon: "02553 73-313" },
-  { name: "Recke", telefon: "05453 910-40" },
-  { name: "Rheine", telefon: "05971 9548-712" },
-  { name: "Saerbeck", telefon: "02574 89-404" },
-  { name: "Steinfurt", telefon: "02552 925-253" },
-  { name: "Tecklenburg", telefon: "05482 7039-24" },
-  { name: "Westerkappeln", telefon: "05404 887-125" },
-  { name: "Wettringen", telefon: "02557 78-33" },
+  { name: "Altenberge", telefon: "02505 82-19", mail: ["lisa.wollowski", "altenberge.de"] },
+  { name: "Emsdetten", telefon: "02572 922-444", mail: ["abfall", "emsdetten.de"] },
+  { name: "Greven", telefon: "02571 9204-00", mail: ["andre.goecke", "stadt-greven.de"] },
+  { name: "Hopsten", telefon: "05458 9325-24", mail: ["mueer", "hopsten.de"] },
+  { name: "Hörstel", telefon: "05454 911-134", mail: ["m.kalisch", "hoerstel.de"] },
+  { name: "Horstmar", telefon: "02558 79-51", mail: ["abfall", "horstmar.de"] },
+  { name: "Ibbenbüren", telefon: "05451 931-6800", mail: ["abfallberatung", "ibbenbueren.de"] },
+  { name: "Ladbergen", telefon: "05485 81-415", mail: ["dieckmann", "ladbergen.de"] },
+  { name: "Laer", telefon: "02554 910-200", mail: ["daniel.theis", "laer.de"], seite: { titel: "Abfallkalender 2027 der Gemeinde Laer", url: "https://www.laer.de/de/optigov/?ansicht=dienstleistung&eintrag=129" } },
+  { name: "Lengerich", telefon: "05481 33-508", mail: ["abfallberatung", "lengerich.de"] },
+  { name: "Lienen", telefon: "05483 7396-64", mail: ["a.mielemeier", "lienen.de"], seite: { titel: "Entsorgungskalender der Gemeinde Lienen", url: "https://www.lienen.de/ver-und-entsorgung" } },
+  { name: "Lotte", telefon: "05404 889-53", mail: ["wilm-chemnitz", "lotte.de"] },
+  { name: "Metelen", telefon: "02556 89-47", mail: ["thomas.krabbe", "metelen.de"] },
+  { name: "Mettingen", telefon: "05452 52-30", mail: ["daut", "mettingen.de"] },
+  { name: "Neuenkirchen", telefon: "05973 926-370", mail: ["abfallberatung", "neuenkirchen.de"] },
+  { name: "Nordwalde", telefon: "02573 929-137", mail: ["eggert", "nordwalde.de"] },
+  { name: "Ochtrup", telefon: "02553 73-313", mail: ["fabian.tillmann", "ochtrup.de"] },
+  { name: "Recke", telefon: "05453 910-40", mail: ["hermann", "recke.de"], seite: { titel: "Entsorgungskalender der Gemeinde Recke", url: "https://www.recke.de/Rathaus/Service-Portal.htm?ansicht=dienstleistung&eintrag=137" } },
+  { name: "Rheine", telefon: "05971 9548-712", mail: ["tanja.starke", "tbrheine.de"] },
+  { name: "Saerbeck", telefon: "02574 89-404", mail: ["simone.winninghoff", "saerbeck.de"], seite: { titel: "Abfallkalender 2027 der Gemeinde Saerbeck", url: "https://www.saerbeck.de/Aktuelles/Abfallkalender-2027-werden-zugestellt.html" } },
+  { name: "Steinfurt", telefon: "02552 925-253", mail: ["debbie.schuerhoerster", "stadt-steinfurt.de"] },
+  { name: "Tecklenburg", telefon: "05482 7039-24", mail: ["bartsch", "tecklenburg.de"] },
+  { name: "Westerkappeln", telefon: "05404 887-125", mail: ["friedhelm.wilbrand", "westerkappeln.de"] },
+  { name: "Wettringen", telefon: "02557 78-33", mail: ["frederik.bruenen", "wettringen.de"] },
 ];
 
 // Emsdetten leert je Bezirk alles am selben Wochentag. Restmüll gibt es alle zwei Wochen
@@ -36,6 +38,9 @@ const emsdetten = (bezirk, tag, woche, papier) => [
   { art: "Gelber Sack oder Gelbe Tonne", bezirk, wochen: 2, woche, tage: [tag] },
 ];
 
+// Hörstel nennt je Bezirk einzelne Tage, der Wochentag wechselt.
+const hoerstel = (art, bezirke) => Object.entries(bezirke).map(([bezirk, termine]) => ({ art, bezirk: `Bezirk ${bezirk}`, termine }));
+
 /*
  * Kalender der Kommunen für 2027, abgelesen aus den Original-PDFs am 22.12.2026.
  *
@@ -44,6 +49,9 @@ const emsdetten = (bezirk, tag, woche, papier) => [
  * verschoben: regulärer Tag zu tatsächlichem Tag. Es gelten nur Tage, die der Kalender
  *             zeigt, nie eine angenommene Feiertagsregel: Ibbenbüren zieht zum Beispiel
  *             auch wegen eines Betriebsausflugs vor.
+ * termine:    statt woche, wochen und tage, wenn die Wochentage wechseln: alle Tage von
+ *             Januar bis Dezember, je Monat durch | getrennt.
+ * hinweise:   Zusatz zu einem einzelnen Abfuhrtag.
  */
 export const KALENDER = [
   {
@@ -197,5 +205,82 @@ export const KALENDER = [
       "2027-05-27": "2027-05-28", "2027-05-28": "2027-05-29",
       "2027-11-01": "2027-11-02", "2027-11-02": "2027-11-03", "2027-11-03": "2027-11-04", "2027-11-04": "2027-11-05", "2027-11-05": "2027-11-06",
     },
+  },
+  {
+    ort: "Neuenkirchen", jahr: 2027,
+    quelle: { titel: "Abfallkalender 2027, Gemeinde Neuenkirchen", url: "https://www.neuenkirchen.de/portal/meldungen/abfallkalender-2027-ist-erschienen-900001918-30480.html?rubrik=900000001" },
+    touren: [
+      { art: "Restmüll", wochen: 4, woche: "2026-12-28", tage: [5] },
+      { art: "Biotonne", wochen: 2, woche: "2027-01-04", tage: [5] },
+      { art: "Papiertonne", wochen: 4, woche: "2027-01-11", tage: [5] },
+      { art: "Gelber Sack oder Gelbe Tonne", bezirk: "St. Arnold oder Außenbereich", wochen: 2, woche: "2027-01-11", tage: [1] },
+      { art: "Gelber Sack oder Gelbe Tonne", bezirk: "Neuenkirchen-Ort (Innenbereich)", wochen: 2, woche: "2027-01-11", tage: [2] },
+    ],
+    verschoben: {
+      "2027-01-01": "2027-01-02", "2027-03-22": "2027-03-20", "2027-03-23": "2027-03-22", "2027-03-26": "2027-03-25", "2027-04-02": "2027-04-03",
+      "2027-05-07": "2027-05-08", "2027-05-17": "2027-05-18", "2027-05-18": "2027-05-19", "2027-05-21": "2027-05-22", "2027-05-28": "2027-05-29",
+      "2027-11-01": "2027-11-02", "2027-11-02": "2027-11-03", "2027-11-05": "2027-11-06",
+    },
+    hinweise: { "2027-04-03": "Im Flohmarktbereich schon am Freitag, 2. April" },
+  },
+  {
+    ort: "Metelen", jahr: 2027,
+    quelle: { titel: "Abfallkalender 2027, Gemeinde Metelen", url: "https://www.metelen.de/portal/meldungen/abfallkalender-2027-900000185-30460.html?rubrik=900000002" },
+    touren: [
+      { art: "Restmüll", wochen: 4, woche: "2027-01-11", tage: [2] },
+      { art: "Biotonne", wochen: 2, woche: "2027-01-11", tage: [4] },
+      { art: "Papiertonne", wochen: 4, woche: "2027-01-25", tage: [2] },
+      { art: "Gelber Sack oder Gelbe Tonne", wochen: 4, woche: "2027-01-11", tage: [3] },
+    ],
+    verschoben: {
+      "2027-03-23": "2027-03-22", "2027-03-25": "2027-03-24",
+      "2027-04-06": "2027-04-07", "2027-04-07": "2027-04-08", "2027-04-08": "2027-04-09", // ohne Feiertag in der Woche, steht so im Kalender
+      "2027-05-06": "2027-05-07", "2027-05-18": "2027-05-19", "2027-05-20": "2027-05-21", "2027-11-02": "2027-11-03", "2027-11-04": "2027-11-05",
+    },
+  },
+  {
+    ort: "Horstmar", jahr: 2027,
+    quelle: { titel: "Abfallkalender 2027, Stadt Horstmar", url: "https://www.horstmar.de/bauen-wirtschaft/abfallentsorgung/abfallkalender/abfallkalender-2027.pdf?cid=5l4" },
+    touren: [
+      { art: "Restmüll", wochen: 2, woche: "2027-01-11", tage: [1] },
+      { art: "Biotonne", wochen: 2, woche: "2027-01-04", tage: [1] },
+      { art: "Papiertonne", wochen: 4, woche: "2027-01-18", tage: [5] },
+      { art: "Gelber Sack oder Gelbe Tonne", wochen: 2, woche: "2027-01-11", tage: [2] },
+    ],
+    verschoben: {
+      "2027-03-23": "2027-03-22", "2027-03-29": "2027-03-25", // Ostermontag wird vorgezogen
+      "2027-05-17": "2027-05-18", "2027-05-18": "2027-05-19", "2027-11-01": "2027-11-02", "2027-11-02": "2027-11-03",
+    },
+  },
+  {
+    ort: "Hörstel", jahr: 2027,
+    quelle: { titel: "Abfuhrkalender 2027, Stadt Hörstel", url: "http://www.hoerstel.de/portal/seiten/muell-abfallbeseitigung-900000022-24251.html" },
+    bezirke: { titel: "Abfuhrbezirke 2027, Stadt Hörstel", url: "http://www.hoerstel.de/portal/seiten/muell-abfallbeseitigung-900000022-24251.html" },
+    // Biotonne und Gelbe Tonne kommen immer am selben Tag.
+    touren: [
+      ...hoerstel("Restmüll", {
+        "1 A": "12 | 9 | 8 | 5 | 3 | 1 28 | 26 | 23 | 20 | 18 | 15 | 13",
+        "1 B": "7 26 | 23 | 23 | 20 | 18 | 15 | 13 | 10 | 7 | 5 | 2 30 | 23",
+        "1 C": "20 | 17 | 17 | 14 | 13 | 9 | 7 | 4 | 1 29 | 27 | 24 | 22",
+        "1 D": "11 | 4 | 4 | 1 29 | 26 | 24 | 22 | 19 | 16 | 14 | 11 | 9",
+        "2 A": "6 25 | 22 | 22 | 19 | 18 | 14 | 12 | 9 | 6 | 4 | 2 29 | 23",
+        "2 B": "12 | 9 | 9 | 6 | 3 | 1 29 | 27 | 24 | 21 | 19 | 16 | 14",
+        "2 C": "11 | 3 | 3 | 1 28 | 26 | 23 | 21 | 18 | 15 | 13 | 10 | 8",
+        "2 D": "21 | 18 | 18 | 15 | 13 | 10 | 8 | 5 | 2 30 | 28 | 25 | 22",
+      }),
+      ...["Biotonne", "Gelber Sack oder Gelbe Tonne"].flatMap((art) => hoerstel(art, {
+        A: "4 18 | 1 15 | 1 15 30 | 12 26 | 11 24 | 7 21 | 5 19 | 2 16 30 | 13 27 | 11 25 | 8 22 | 6 20",
+        B: "5 19 | 2 16 | 2 16 31 | 13 27 | 12 25 | 8 22 | 6 20 | 3 17 31 | 14 28 | 12 26 | 9 23 | 7 21",
+        C: "13 27 | 10 24 | 10 24 | 7 21 | 4 19 | 2 16 30 | 14 28 | 11 25 | 8 22 | 6 20 | 3 17 | 1 15",
+        D: "14 28 | 11 25 | 11 25 | 8 22 | 5 20 | 3 17 | 1 15 29 | 12 26 | 9 23 | 7 21 | 4 18 | 2 16",
+      })),
+      ...hoerstel("Papiertonne", {
+        A: "22 | 26 | | 2 30 | 31 | | 2 | 6 | 10 | 15 | 19 | 17",
+        B: "29 | | 5 | 9 | 10 | 4 | 9 | 13 | 17 | 22 | 26 |",
+        C: "8 | 5 | 12 | 16 | 14 | 11 | 16 | 20 | 24 | 29 | | 3",
+        D: "15 | 12 | 19 | 23 | 21 | 18 | 23 | 27 | | 1 | 5 | 10",
+      }),
+    ],
+    verschoben: {},
   },
 ];

@@ -14,7 +14,7 @@ a{color:var(--griff)}
 .antworten:empty{display:none}
 .antworten button{display:grid;grid-template-columns:7.5rem 1fr auto;gap:.6rem;align-items:center;width:100%;min-height:3rem;text-align:left;font:inherit;color:inherit;background:#eef3f4;border:0;padding:.4rem .9rem;cursor:pointer}
 .antworten .was{color:var(--leise)}
-.antworten .wert{font-weight:700}
+.antworten .wert{font-weight:700;overflow-wrap:anywhere}
 .antworten .aendern{color:var(--griff);text-decoration:underline}
 .schritt h2{font-size:1.625rem;line-height:1.2;font-weight:800;margin:0 0 .4rem;outline:0;text-wrap:balance}
 .schritt h3{font-size:1.125rem;margin:1.75rem 0 .6rem}
@@ -32,10 +32,16 @@ a{color:var(--griff)}
   .knopf:hover{border-color:var(--griff);background:#e9f2f3}
   .knopf.haupt:hover{background:#083f4a}
   .antworten button:hover{background:#fff}
+  .hilfe a:hover strong{color:#083f4a;text-decoration-thickness:2px}
 }
-.hilfe{background:#cfdadd;padding:.9rem 1rem;margin:1.25rem 0 0!important;color:var(--tinte)!important}
-.hilfe a{font-weight:700;overflow-wrap:break-word}
-.hilfe a[href^="tel:"]{white-space:nowrap}
+.hinweis{background:#cfdadd;padding:.9rem 1rem;margin:1.25rem 0 0!important;color:var(--tinte)!important}
+.hilfe{background:#cfdadd;padding:1rem 1rem .4rem;margin:1.75rem 0 0}
+.schritt .hilfe h3{margin:0 0 .2rem}
+.hilfe ul{list-style:none;margin:0;padding:0}
+.hilfe li+li{border-top:1px solid #a9bac0}
+.hilfe a{display:block;min-height:3rem;padding:.6rem 0;color:inherit;text-decoration:none;overflow-wrap:anywhere}
+.hilfe a span,.hilfe a small{display:block;font-size:.95rem;color:#40525a}
+.hilfe a strong{color:var(--griff);text-decoration:underline}
 .tonnen{list-style:none;margin:1rem 0 0;padding:0;display:grid;gap:.5rem}
 .tonnen li{display:flex;align-items:center;gap:.8rem;background:var(--blatt);padding:.6rem .6rem .6rem 1rem;border-left:6px solid var(--farbe)}
 .tonnen span{flex:1;font-weight:700}
@@ -71,9 +77,10 @@ footer p{margin:.25rem 0}
   .seite{grid-template-columns:minmax(0,1fr);gap:2rem;padding:1.25rem 1rem 1rem}
   h1{font-size:1.75rem}
   .einleitung{margin-bottom:1.25rem}
-  .antworten button{grid-template-columns:6rem 1fr auto}
+  .antworten button{grid-template-columns:minmax(4.5rem,6rem) minmax(0,1fr) auto}
   .kalender{position:static;padding:1.25rem 1rem;margin:0 -1rem}
   .kalender.leer{display:none}
   .monate{grid-template-columns:repeat(2,minmax(0,1fr));gap:1.25rem 1.1rem}
   footer{padding:0 1rem 2rem}
 }
+@media (max-width:23rem){.antworten button{grid-template-columns:4.75rem minmax(0,1fr) auto;padding:.4rem .6rem;gap:.4rem}}

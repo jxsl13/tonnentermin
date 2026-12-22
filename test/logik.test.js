@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { KALENDER, ORTE } from "../docs/daten.js";
-import { berechne, erkenneSerie, feiertag, heute, plaeneAus, plus, schreibeICS, trigger, werktage, wochentag } from "../docs/logik.js";
+import { angaben, berechne, erkenneSerie, feiertag, heute, plaeneAus, plus, schreibeICS, schreibeMail, trigger, werktage, wochentag } from "../docs/logik.js";
 
 const PLAENE = plaeneAus(KALENDER);
 const plan = (ort, art, wochentag, wochen, bezirk) => PLAENE.find((p) => p.ort === ort && p.art === art && p.wochentag === wochentag && p.wochen === wochen && p.bezirk === bezirk);
@@ -12,19 +12,24 @@ const vergleiche = (p, text) => assert.deepEqual(p.termine, abgelesen(text), `${
 
 test("Daten sind stimmig", () => {
   assert.equal(ORTE.length, 24);
-  for (const o of ORTE) assert.match(o.telefon, /^0\d+ [\d-]+$/);
+  for (const o of ORTE) {
+    assert.match(o.telefon, /^0\d+ [\d-]+$/);
+    assert.match(o.mail.join("@"), /^[a-z.-]+@[a-z-]+\.de$/);
+  }
+  assert.equal(new Set(ORTE.map((o) => o.mail.join("@"))).size, 24);
   assert.equal(new Set(PLAENE.map((p) => p.ort + p.id)).size, PLAENE.length);
   for (const k of KALENDER) {
     assert.ok(ORTE.some((o) => o.name === k.ort), k.ort);
-    for (const t of k.touren) assert.equal(wochentag(t.woche), 1, `${k.ort} ${t.art}: woche ist kein Montag`);
+    for (const t of k.touren) if (!t.termine) assert.equal(wochentag(t.woche), 1, `${k.ort} ${t.art}: woche ist kein Montag`);
     for (const [von, nach] of Object.entries(k.verschoben)) {
       assert.ok(wochentag(von) <= 5 && wochentag(nach) <= 6 && !feiertag(nach), `${k.ort} ${von}`);
       assert.ok(PLAENE.some((p) => p.ort === k.ort && p.verschoben[nach] === von), `${k.ort}: ${von} trifft keine Tour`);
     }
+    for (const tag of Object.keys(k.hinweise ?? {})) assert.ok(PLAENE.some((p) => p.ort === k.ort && p.hinweise[tag]), `${k.ort}: Hinweis ${tag}`);
   }
   for (const p of PLAENE) {
     assert.deepEqual(p.termine, [...new Set(p.termine)].sort(), p.id);
-    assert.ok(!p.termine.some(feiertag), `${p.ort} ${p.id}: Abfuhr an einem Feiertag`);
+    assert.ok(!p.termine.some((t) => feiertag(t) || wochentag(t) === 7), `${p.ort} ${p.id}: Abfuhr an einem Feiertag oder Sonntag`);
   }
 });
 
@@ -145,10 +150,61 @@ test("Steinfurt entspricht dem PDF", () => {
   ].forEach((t, i) => vergleiche(S("Papiertonne", i + 1, 4, "Burgsteinfurt"), t));
 });
 
+test("Neuenkirchen entspricht dem PDF", () => {
+  const N = (...a) => plan("Neuenkirchen", ...a);
+  vergleiche(N("Restmüll", 5, 4), "2 29 | 26 | 25 | 23 | 22 | 18 | 16 | 13 | 10 | 8 | 6 | 3 31");
+  vergleiche(N("Biotonne", 5, 2), "8 22 | 5 19 | 5 19 | 3 16 30 | 14 29 | 11 25 | 9 23 | 6 20 | 3 17 | 1 15 29 | 12 26 | 10 24");
+  vergleiche(N("Papiertonne", 5, 4), "15 | 12 | 12 | 9 | 8 | 4 | 2 30 | 27 | 24 | 22 | 19 | 17");
+  vergleiche(N(GELB, 1, 2, "St. Arnold oder Außenbereich"), "11 25 | 8 22 | 8 20 | 5 19 | 3 18 31 | 14 28 | 12 26 | 9 23 | 6 20 | 4 18 | 2 15 29 | 13 27");
+  vergleiche(N(GELB, 2, 2, "Neuenkirchen-Ort (Innenbereich)"), "12 26 | 9 23 | 9 22 | 6 20 | 4 19 | 1 15 29 | 13 27 | 10 24 | 7 21 | 5 19 | 3 16 30 | 14 28");
+  assert.deepEqual(PLAENE.filter((p) => Object.keys(p.hinweise).length).map((p) => p.ort + " " + p.art), ["Neuenkirchen Biotonne"]);
+});
+
+test("Metelen entspricht dem PDF", () => {
+  vergleiche(plan("Metelen", "Restmüll", 2, 4), "12 | 9 | 9 | 7 | 4 | 1 29 | 27 | 24 | 21 | 19 | 16 | 14");
+  vergleiche(plan("Metelen", GELB, 3, 4), "13 | 10 | 10 | 8 | 5 | 2 30 | 28 | 25 | 22 | 20 | 17 | 15");
+  vergleiche(plan("Metelen", "Biotonne", 4, 2), "14 28 | 11 25 | 11 24 | 9 22 | 7 21 | 3 17 | 1 15 29 | 12 26 | 9 23 | 7 21 | 5 18 | 2 16 30");
+  vergleiche(plan("Metelen", "Papiertonne", 2, 4), "26 | 23 | 22 | 20 | 19 | 15 | 13 | 10 | 7 | 5 | 3 30 | 28");
+});
+
+test("Horstmar entspricht dem PDF", () => {
+  vergleiche(plan("Horstmar", "Restmüll", 1, 2), "11 25 | 8 22 | 8 22 | 5 19 | 3 18 31 | 14 28 | 12 26 | 9 23 | 6 20 | 4 18 | 2 15 29 | 13 27");
+  vergleiche(plan("Horstmar", GELB, 2, 2), "12 26 | 9 23 | 9 22 | 6 20 | 4 19 | 1 15 29 | 13 27 | 10 24 | 7 21 | 5 19 | 3 16 30 | 14 28");
+  vergleiche(plan("Horstmar", "Biotonne", 1, 2), "4 18 | 1 15 | 1 15 25 | 12 26 | 10 24 | 7 21 | 5 19 | 2 16 30 | 13 27 | 11 25 | 8 22 | 6 20");
+  vergleiche(plan("Horstmar", "Papiertonne", 5, 4), "22 | 19 | 19 | 16 | 14 | 11 | 9 | 6 | 3 | 1 29 | 26 | 24");
+});
+
+test("Hörstel entspricht dem PDF", () => {
+  // Hier je Tag statt je Bezirk: R Restmüll, B Biotonne und Gelbe Tonne, P Papier
+  const gelesen = [
+    "4:BA 5:BB 6:R2A 7:R1B 8:PC 11:R1D+R2C 12:R1A+R2B 13:BC 14:BD 15:PD 18:BA 19:BB 20:R1C 21:R2D 22:PA 25:R2A 26:R1B 27:BC 28:BD 29:PB",
+    "1:BA 2:BB 3:R2C 4:R1D 5:PC 9:R1A+R2B 10:BC 11:BD 12:PD 15:BA 16:BB 17:R1C 18:R2D 22:R2A 23:R1B 24:BC 25:BD 26:PA",
+    "1:BA 2:BB 3:R2C 4:R1D 5:PB 8:R1A 9:R2B 10:BC 11:BD 12:PC 15:BA 16:BB 17:R1C 18:R2D 19:PD 22:R2A 23:R1B 24:BC 25:BD 30:BA 31:BB",
+    "1:R1D+R2C 2:PA 5:R1A 6:R2B 7:BC 8:BD 9:PB 12:BA 13:BB 14:R1C 15:R2D 16:PC 19:R2A 20:R1B 21:BC 22:BD 23:PD 26:BA 27:BB 28:R2C 29:R1D 30:PA",
+    "3:R1A+R2B 4:BC 5:BD 10:PB 11:BA 12:BB 13:R1C+R2D 14:PC 18:R1B+R2A 19:BC 20:BD 21:PD 24:BA 25:BB 26:R1D+R2C 31:PA",
+    "1:R1A+R2B 2:BC 3:BD 4:PB 7:BA 8:BB 9:R1C 10:R2D 11:PC 14:R2A 15:R1B 16:BC 17:BD 18:PD 21:BA 22:BB 23:R2C 24:R1D 28:R1A 29:R2B 30:BC",
+    "1:BD 2:PA 5:BA 6:BB 7:R1C 8:R2D 9:PB 12:R2A 13:R1B 14:BC 15:BD 16:PC 19:BA 20:BB 21:R2C 22:R1D 23:PD 26:R1A 27:R2B 28:BC 29:BD",
+    "2:BA 3:BB 4:R1C 5:R2D 6:PA 9:R2A 10:R1B 11:BC 12:BD 13:PB 16:BA 17:BB 18:R2C 19:R1D 20:PC 23:R1A 24:R2B 25:BC 26:BD 27:PD 30:BA 31:BB",
+    "1:R1C 2:R2D 6:R2A 7:R1B 8:BC 9:BD 10:PA 13:BA 14:BB 15:R2C 16:R1D 17:PB 20:R1A 21:R2B 22:BC 23:BD 24:PC 27:BA 28:BB 29:R1C 30:R2D",
+    "1:PD 4:R2A 5:R1B 6:BC 7:BD 11:BA 12:BB 13:R2C 14:R1D 15:PA 18:R1A 19:R2B 20:BC 21:BD 22:PB 25:BA 26:BB 27:R1C 28:R2D 29:PC",
+    "2:R1B+R2A 3:BC 4:BD 5:PD 8:BA 9:BB 10:R2C 11:R1D 15:R1A 16:R2B 17:BC 18:BD 19:PA 22:BA 23:BB 24:R1C 25:R2D 26:PB 29:R2A 30:R1B",
+    "1:BC 2:BD 3:PC 6:BA 7:BB 8:R2C 9:R1D 10:PD 13:R1A 14:R2B 15:BC 16:BD 17:PA 20:BA 21:BB 22:R1C+R2D 23:R1B+R2A",
+  ];
+  const kuerzel = { Restmüll: "R", Biotonne: "B", [GELB]: "B", Papiertonne: "P" };
+  const tage = {};
+  for (const p of PLAENE.filter((x) => x.ort === "Hörstel")) for (const t of p.termine) (tage[t] ??= new Set()).add(kuerzel[p.art] + p.bezirk.replace("Bezirk ", "").replace(" ", ""));
+  assert.equal(PLAENE.filter((p) => p.ort === "Hörstel").length, 20);
+  const daten = gelesen.map((_, m) => Object.keys(tage).filter((t) => +t.slice(5, 7) === m + 1).sort().map((t) => `${+t.slice(8)}:${[...tage[t]].sort().join("+")}`).join(" "));
+  assert.deepEqual(daten, gelesen);
+});
+
 test("Die Antworten decken jede abgelesene Verschiebung ab", () => {
   for (const k of KALENDER) for (const [von, nach] of Object.entries(k.verschoben)) {
     const [konflikt] = berechne({ start: von, wochen: 4 }).konflikte.filter((x) => x.tag === von);
-    if (!konflikt) { assert.ok(von >= "2027-06-07" && von <= "2027-06-11", von); continue; } // Betriebsausflug
+    if (!konflikt) { // Wochen ohne Feiertag: Betriebsausflug in Ibbenbüren, Woche nach Ostern in Metelen
+      assert.ok(k.ort === "Ibbenbüren" ? von >= "2027-06-07" && von <= "2027-06-11" : k.ort === "Metelen" && von >= "2027-04-06" && von <= "2027-04-08", `${k.ort} ${von}`);
+      continue;
+    }
     const tage = [konflikt.frueher, konflikt.spaeter, ...werktage(plus(von, -7), plus(von, 7))];
     assert.ok(tage.includes(nach), `${k.ort} ${von}`);
     assert.ok(berechne({ start: von, wochen: 4, wahl: { [von]: nach } }).termine.includes(nach));
@@ -199,4 +255,43 @@ test("Kalenderdatei ist normgerecht", () => {
   assert.equal(new Set(text.match(/UID:.*/g)).size, 2);
   const spaet = ics("2027-06-09", 0);
   assert.ok(spaet.includes("DTSTART;VALUE=DATE:20270621") && !spaet.includes("VALARM"));
+});
+
+test("Die Kalenderdatei enthält für jeden Plan genau die abgelesenen Tage", () => {
+  for (const p of PLAENE) {
+    const text = schreibeICS({ ort: p.ort, ab: "2027-01-01", erinnerung: { vorher: 1, uhr: "18:00" }, eintraege: [{ id: p.id, titel: p.art, notiz: "", termine: p.termine, verschoben: p.verschoben, hinweise: p.hinweise }] }).replaceAll("\r\n ", "");
+    const tage = text.split("BEGIN:VEVENT").slice(1).flatMap((e) => {
+      const tag = (m) => m.replace(/(\d{4})(\d\d)(\d\d)/, "$1-$2-$3");
+      const start = tag(e.match(/DTSTART;VALUE=DATE:(\d+)/)[1]);
+      const regel = e.match(/INTERVAL=(\d+);COUNT=(\d+)/);
+      const ohne = [...e.matchAll(/EXDATE;VALUE=DATE:(\d+)/g)].map((m) => tag(m[1]));
+      return regel ? Array.from({ length: +regel[2] }, (_, i) => plus(start, 7 * regel[1] * i)).filter((t) => !ohne.includes(t)) : [start];
+    });
+    assert.deepEqual(tage.sort(), p.termine, `${p.ort} ${p.id}`);
+    assert.equal(text.includes("Flohmarktbereich"), p.ort === "Neuenkirchen" && p.art === "Biotonne");
+  }
+});
+
+test("E-Mail nennt Bekanntes und fragt nur nach dem Rest", () => {
+  const mail = (tonnen, fertig) => schreibeMail({ ort: "Rheine", adresse: "a@b.de", jahr: "2027", tonnen, fertig });
+  const t = { art: "Biotonne", plaene: [], offen: [] };
+  const fragen = (m) => m.text.split("\r\n").filter((z) => z.startsWith("- "));
+  assert.equal(fragen(mail([])).length, 2);
+  assert.equal(fragen(mail([t])).length, 4);
+  assert.deepEqual(fragen(mail([{ ...t, tag: 2, wochen: 2, start: "2027-01-05", offen: ["2027-03-23", "2027-11-02"] }])), ["- Auf welchen Tag fällt die Abfuhr in diesen Feiertagswochen: Di 23.03.2027, Di 02.11.2027?"]);
+  assert.deepEqual(fragen(mail([{ ...t, plaene: PLAENE.filter((p) => p.ort === "Hörstel" && p.art === "Biotonne") }])), ["- In welchem Bezirk oder Ortsteil liegt meine Adresse?"]);
+  assert.deepEqual(fragen(mail([{ ...t, tag: 5, wochen: 2 }], true)), ["- Stimmen diese Angaben für meine Adresse?"]);
+  assert.equal(angaben({ bezirk: "Bezirk 1", tag: 1, wochen: 2 }), "Bezirk 1, Montag, alle 2 Wochen");
+
+  const m = mail([{ ...t, tag: 2, wochen: 2 }]);
+  const u = new URL(m.url);
+  assert.equal(u.protocol + u.pathname, "mailto:a@b.de");
+  assert.ok(!m.url.includes("+") && m.url.includes("%0D%0A"));
+  assert.equal(u.searchParams.get("subject"), "Abfuhrtermine 2027 in Rheine: Biotonne");
+  assert.equal(u.searchParams.get("body"), m.text);
+
+  // Längster Fall: jede Woche, alle Feiertage offen. Windows kürzt Adressen ab etwa 2.000 Zeichen.
+  const offen = berechne({ start: "2026-12-23", wochen: 1 }).konflikte.map((k) => k.tag);
+  const lang = mail([{ ...t, art: GELB, tag: 3, wochen: 1, start: "2026-12-23", offen }]);
+  assert.ok(lang.url.length < 2000, String(lang.url.length));
 });
