@@ -118,12 +118,12 @@ export function plaeneAus(kalender) {
 }
 
 /**
- * Sucht den Takt (7, 14 oder 28 Tage), der die Termine am besten beschreibt.
+ * Sucht den Takt (7, 14, 28 oder 56 Tage), der die Termine am besten beschreibt.
  * Verschobene Tage liegen außerhalb und kommen als Einzeltermine zurück.
  */
 export function erkenneSerie(termine) {
   let beste = 0, serie = null;
-  for (const takt of [28, 14, 7]) for (let phase = 0; phase < takt; phase++) {
+  for (const takt of [56, 28, 14, 7]) for (let phase = 0; phase < takt; phase++) {
     const treffer = termine.filter((t) => (ms(t) / TAG_MS) % takt === phase);
     if (treffer.length < 3) continue;
     const anzahl = abstand(treffer.at(-1), treffer[0]) / takt + 1;
@@ -139,7 +139,7 @@ export function erkenneSerie(termine) {
 /* ---------- E-Mail an die Abfallberatung ---------- */
 
 const WOCHENTAGE = ["", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag"];
-const RHYTHMEN = { 1: "jede Woche", 2: "alle 2 Wochen", 3: "alle 3 Wochen", 4: "alle 4 Wochen" };
+const RHYTHMEN = { 1: "jede Woche", 2: "alle 2 Wochen", 3: "alle 3 Wochen", 4: "alle 4 Wochen", 8: "alle 8 Wochen" };
 /** "Bezirk 1, Montag, alle 2 Wochen", soweit schon bekannt */
 export const angaben = ({ bezirk, tag, wochen }) => [bezirk, WOCHENTAGE[tag], RHYTHMEN[wochen]].filter(Boolean).join(", ");
 const kurzdatum = (tag) => `${WOCHENTAGE[wochentag(tag)].slice(0, 2)} ${tag.split("-").reverse().join(".")}`;
@@ -223,6 +223,9 @@ export function schreibeICS({ ort, eintraege, erinnerung, ab, jetzt = new Date()
     const kommende = e.termine.filter((t) => t >= ab);
     for (const jahr of new Set(kommende.map((t) => t.slice(0, 4)))) {
       const s = erkenneSerie(kommende.filter((t) => t.startsWith(jahr)));
+      // Tage mit Hinweis brauchen einen eigenen Termin, in der Serie ginge der Text verloren.
+      const eigene = kommende.filter((t) => t.startsWith(jahr) && s.start && e.hinweise?.[t] && !s.einzeln.includes(t));
+      if (eigene.length) { s.ausfall.push(...eigene); s.einzeln.push(...eigene); }
       if (s.start) termin(e, `serie ${jahr}`, s.start, [`RRULE:FREQ=WEEKLY;INTERVAL=${s.takt / 7};COUNT=${s.anzahl}`, ...s.ausfall.map((t) => "EXDATE;VALUE=DATE:" + kurz(t))]);
       for (const t of s.einzeln) termin(e, t, t);
     }

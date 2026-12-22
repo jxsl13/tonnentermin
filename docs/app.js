@@ -5,7 +5,7 @@ const PLAENE = plaeneAus(KALENDER);
 const $ = (id) => document.getElementById(id);
 const WOCHENTAGE = ["", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag"];
 const MONATE = ["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"];
-const RHYTHMEN = { 1: "Jede Woche", 2: "Alle 2 Wochen", 3: "Alle 3 Wochen", 4: "Alle 4 Wochen" };
+const RHYTHMEN = { 1: "Jede Woche", 2: "Alle 2 Wochen", 3: "Alle 3 Wochen", 4: "Alle 4 Wochen", 8: "Alle 8 Wochen" };
 const ARTEN = [
   { name: "Restmüll", farbe: "grau", form: "tonne" },
   { name: "Biotonne", farbe: "braun", form: "tonne" },
@@ -109,7 +109,10 @@ function naechsterSchritt() {
     if (tage.length > 1) return frage(`An welchem Tag wird ${dein()} geleert?`, "", tage.map((t) => knopf(WOCHENTAGE[t], hilft ? gebiet(t) : "", () => antworte({ tag: t }))), true);
     neu.tag = tage[0];
   }
-  if (!neu.wochen && !einzeltage) {
+  // Hängt der Rhythmus nur vom Bezirk ab, reicht die Frage nach dem Bezirk.
+  const moeglich = stadtplaene();
+  const jeBezirk = moeglich.length > 1 && new Set(moeglich.map((p) => p.bezirk)).size === moeglich.length;
+  if (!neu.wochen && !einzeltage && !jeBezirk) {
     const w = plan.length ? [...new Set(stadtplaene().map((p) => p.wochen))].sort() : [1, 2, 3, 4];
     if (w.length > 1) return frage("Wie oft kommt die Müllabfuhr?", "", w.map((n) => knopf(RHYTHMEN[n], "", () => antworte({ wochen: n }))), true);
     neu.wochen = w[0];
@@ -117,7 +120,7 @@ function naechsterSchritt() {
   if (plan.length) {
     const passend = stadtplaene();
     if (passend.length > 1) return frage("In welchem Bezirk oder Ortsteil wohnst du?", "", passend.map((p) =>
-      knopf(p.bezirk, `nächste Abfuhr: ${lang(p.termine.find((t) => t > HEUTE))}`, () => antworte({ bezirk: p.bezirk }))), true);
+      knopf(p.bezirk, `nächste Abfuhr: ${lang(p.termine.find((t) => t > HEUTE))}`, () => antworte({ bezirk: p.bezirk, wochen: p.wochen }))), true);
     const p = passend[0];
     neu.ergebnis = { ...p, konflikte: [] };
     neu.plan = p;

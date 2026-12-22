@@ -52,21 +52,29 @@ npm test    # braucht Node 20 oder neuer
 | Hörstel | vollständig, einzelne Tage je Bezirk (8 beim Restmüll, sonst 4) |
 | Metelen | vollständig, auch in der Woche nach Ostern verschoben |
 | Neuenkirchen | vollständig, Gelber Sack nach Ortsteil |
-| Laer, Recke | Kalender steht nur hinter einem Download-Knopf, noch nicht übertragen |
-| Saerbeck | Kalender 2027 veröffentlicht, automatisches Auslesen nicht erlaubt, noch nicht übertragen |
-| Mettingen | Kalender 2027 nur gedruckt, liegt im Rathaus aus |
-| Ochtrup | Abfallplaner 2027 nennt Bezirke und Rhythmus, aber keine Termine |
-| Lienen, Westerkappeln, Wettringen | nur 2026 gefunden (22.12.2026) |
-| Altenberge, Nordwalde | kein Kalender 2027 gefunden (22.12.2026) |
-| Greven | Termine 2027 laut EGST noch nicht geliefert |
-| Rheine | kein gedruckter Kalender, Termine nur je Straße |
+| Ochtrup | vollständig, 7 Bezirke, der Wochentag reicht |
+| Altenberge | vollständig (EGST), Papier nach Gebiet, im Außenbereich alle 8 Wochen |
+| Laer, Lienen, Mettingen, Recke | vollständig (EGST) |
+| Nordwalde | vollständig (EGST), die Gelbe Tonne am 6. November fehlt dort und stammt aus dem Kalender der Gemeinde |
+| Saerbeck | vollständig (EGST), Gelb im März auch ohne Feiertag vorgezogen |
+| Westerkappeln | vollständig (EGST), Gelber Sack nördlich und südlich der L599/L595 |
+| Wettringen | vollständig (EGST), zwei Punkte offen, siehe unten |
+| Rheine | fehlt: etwa 15 Bezirke aus Wochentag und Nummer, Termine nur je Straße abrufbar |
+| Greven | fehlt: Termine 2027 laut EGST noch nicht geliefert (22.12.2026) |
+
+"EGST" heißt: abgelesen aus der [Terminabfrage der EGST](https://www.egst.de/de/abfallabholung/), weil kein lesbarer Kalender der Gemeinde vorlag. Geprüft wurden bei Westerkappeln und Wettringen je zwei Straßen.
+
+Offen in Wettringen:
+
+- Für Papier nennt die EGST Sonntag, 14. November, dafür fehlt Donnerstag, 14. Oktober. Eingetragen ist der Oktobertermin mit Hinweis.
+- 2026 fuhr die Außentour bei Restmüll und Papier freitags. Für 2027 nennt die EGST auch dort Donnerstag.
 
 Für Orte ohne übertragenen Kalender fragt die Seite nach.
 
 ## Kalender ergänzen
 
 1. In `docs/daten.js` einen Eintrag unter `KALENDER` anlegen: Touren mit Montag der ersten Woche, Rhythmus und Wochentagen, dazu jede Verschiebung als regulärer Tag zu tatsächlichem Tag. Wechseln die Wochentage, stattdessen alle Tage als `termine` (Beispiel: Hörstel).
-2. In `test/logik.test.js` die Tage so abschreiben, wie sie im PDF markiert sind. Der Test vergleicht beide Wege.
+2. In `test/logik.test.js` die Tage so abschreiben, wie sie im Original stehen. Der Test vergleicht beide Wege.
 3. `npm test`
 
 Ist ein Kalender abgelaufen, fragt die Seite von selbst wieder nach.

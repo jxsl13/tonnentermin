@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { KALENDER, ORTE } from "../docs/daten.js";
-import { angaben, berechne, erkenneSerie, feiertag, heute, plaeneAus, plus, schreibeICS, schreibeMail, trigger, werktage, wochentag } from "../docs/logik.js";
+import { angaben, ausListe, berechne, erkenneSerie, feiertag, heute, plaeneAus, plus, schreibeICS, schreibeMail, trigger, werktage, wochentag } from "../docs/logik.js";
 
 const PLAENE = plaeneAus(KALENDER);
 const plan = (ort, art, wochentag, wochen, bezirk) => PLAENE.find((p) => p.ort === ort && p.art === art && p.wochentag === wochentag && p.wochen === wochen && p.bezirk === bezirk);
@@ -158,7 +158,7 @@ test("Neuenkirchen entspricht dem PDF", () => {
   vergleiche(N("Papiertonne", 5, 4), "15 | 12 | 12 | 9 | 8 | 4 | 2 30 | 27 | 24 | 22 | 19 | 17");
   vergleiche(N(GELB, 1, 2, "St. Arnold oder Außenbereich"), "11 25 | 8 22 | 8 20 | 5 19 | 3 18 31 | 14 28 | 12 26 | 9 23 | 6 20 | 4 18 | 2 15 29 | 13 27");
   vergleiche(N(GELB, 2, 2, "Neuenkirchen-Ort (Innenbereich)"), "12 26 | 9 23 | 9 22 | 6 20 | 4 19 | 1 15 29 | 13 27 | 10 24 | 7 21 | 5 19 | 3 16 30 | 14 28");
-  assert.deepEqual(PLAENE.filter((p) => Object.keys(p.hinweise).length).map((p) => p.ort + " " + p.art), ["Neuenkirchen Biotonne"]);
+  assert.deepEqual(PLAENE.filter((p) => Object.keys(p.hinweise).length).map((p) => p.ort + " " + p.art), ["Neuenkirchen Biotonne", "Wettringen Papiertonne"]);
 });
 
 test("Metelen entspricht dem PDF", () => {
@@ -199,11 +199,102 @@ test("Hörstel entspricht dem PDF", () => {
   assert.deepEqual(daten, gelesen);
 });
 
+// Je Tonne alle Tage von Januar bis Dezember, so wie die Terminabfrage der EGST sie nennt.
+const EGST = {
+  Altenberge: [
+    ["Restmüll", undefined, "6 20|3 17|3 17|1 14 28|12 26|9 23|7 21|4 18|1 15 29|13 27|10 24|8 22"],
+    ["Biotonne", undefined, "13 27|10 23|10 23|7 21|5 20|2 16 30|14 28|11 25|8 22|6 20|4 17|1 15 29"],
+    ["Papiertonne", "Innenbereich", "22|19|19|16|14|11|9|6|3|1 29|26|24"],
+    ["Papiertonne", "Außenbereich westlich der L 510", "|19||16||11||6||1|26|"],
+    ["Papiertonne", "Außenbereich östlich der L 510", "22||19||14||9||3|29||24"],
+    ["Gelber Sack oder Gelbe Tonne", undefined, "12 26|9 22|9 22|6 20|4 19|1 15 29|13 27|10 24|7 21|5 19|3 16 30|14 28"],
+  ],
+  Laer: [
+    ["Restmüll", undefined, "5 19|2 16|2 16 31|13 27|11 25|8 22|6 20|3 17 31|14 28|12 26|9 23|7 21"],
+    ["Biotonne", undefined, "4 18|1 15|1 15 30|12 26|10 24|7 21|5 19|2 16 30|13 27|11 25|8 22|6 20"],
+    ["Papiertonne", undefined, "25|22|20|19|18|14|12|9|6|4|2 29|27"],
+    ["Gelber Sack oder Gelbe Tonne", undefined, "14 28|11 25|11 24|8 22|7 21|3 17|1 15 29|12 26|9 23|7 21|5 18|2 16 30"],
+  ],
+  Lienen: [
+    ["Restmüll", undefined, "28|25|24|22|21|17|15|12|9|7|5|2 30"],
+    ["Biotonne", undefined, "7 21|4 18|4 18|2 15 29|13 28|10 24|8 22|5 19|2 16 30|14 28|11 25|9 23"],
+    ["Papiertonne", undefined, "14|11|11|8|7|3|1 29|26|23|21|18|16"],
+    ["Gelber Sack oder Gelbe Tonne", undefined, "6 20|3 17|3 17|1 14 28|12 26|9 23|7 21|4 18|1 15 29|13 27|10 24|8 22"],
+  ],
+  Mettingen: [
+    ["Restmüll", undefined, "13|10|10|7|5|2 30|28|25|22|20|17|15"],
+    ["Biotonne", undefined, "6 20|3 17|3 17|1 14 28|12 26|9 23|7 21|4 18|1 15 29|13 27|10 24|8 22"],
+    ["Papiertonne", undefined, "27|24|23|21|20|16|14|11|8|6|4|1 29"],
+    ["Gelber Sack oder Gelbe Tonne", undefined, "7 21|4 18|4 18|2 15 29|13 28|10 24|8 22|5 19|2 16 30|14 28|11 25|9 23"],
+  ],
+  Nordwalde: [
+    ["Restmüll", undefined, "6 20|3 17|3 17 31|14 28|12 26|9 23|7 21|4 18|1 15 29|13 27|10 24|8 22"],
+    ["Biotonne", undefined, "13 27|10 24|10 24|7 21|5 19|2 16 30|14 28|11 25|8 22|6 20|3 17|1 15 29"],
+    ["Papiertonne", undefined, "8|5|5|2 30|28|25|23|20|17|15|12|10"],
+    ["Gelber Sack oder Gelbe Tonne", undefined, "2 15 29|12 26|12 25|9 23|8 22|4 18|2 16 30|13 27|10 24|8 22|6 19|3 17 31"],
+  ],
+  Recke: [
+    ["Restmüll", undefined, "7|4|4|2 29|28|24|22|19|16|14|11|9"],
+    ["Biotonne", undefined, "14 28|11 25|11 24|8 22|7 21|3 17|1 15 29|12 26|9 23|7 21|5 18|2 16 30"],
+    ["Papiertonne", undefined, "21|18|18|15|13|10|8|5|2 30|28|25|23"],
+    ["Gelber Sack oder Gelbe Tonne", undefined, "19|16|16|13|11|8|6|3 31|28|26|23|21"],
+  ],
+  Saerbeck: [
+    ["Restmüll", undefined, "21|18|18|15|13|10|8|5|2 30|28|25|23"],
+    ["Biotonne", undefined, "5 19|2 16|2 16 30|13 27|11 25|8 22|6 20|3 17 31|14 28|12 26|9 23|7 21"],
+    ["Papiertonne", undefined, "7|4|4|1 29|26|24|22|19|16|14|11|9"],
+    ["Gelber Sack oder Gelbe Tonne", undefined, "4 18|1 15|1 13 30|12 26|10 24|7 21|5 19|2 16 30|13 27|11 25|8 22|6 20"],
+  ],
+  Westerkappeln: [
+    ["Restmüll", undefined, "12|9|9|6|4|1 29|27|24|21|19|16|14"],
+    ["Biotonne", undefined, "5 19|2 16|2 16 31|13 27|11 25|8 22|6 20|3 17 31|14 28|12 26|9 23|7 21"],
+    ["Papiertonne", undefined, "26|23|22|20|19|15|13|10|7|5|3 30|28"],
+    ["Gelber Sack oder Gelbe Tonne", "nördlich von Mettinger und Osnabrücker Straße", "13 27|10 24|10 23|7 21|5 20|2 16 30|14 28|11 25|8 22|6 20|4 17|1 15 29"],
+    ["Gelber Sack oder Gelbe Tonne", "südlich von Mettinger und Osnabrücker Straße", "14 28|11 25|11 24|8 22|7 21|3 17|1 15 29|12 26|9 23|7 21|5 18|2 16 30"],
+  ],
+  Wettringen: [
+    ["Restmüll", undefined, "21|18|18|15|13|10|8|5|2 30|28|25|23"],
+    ["Biotonne", undefined, "14 28|11 25|11 24|8 22|7 21|3 17|1 15 29|12 26|9 23|7 21|5 18|2 16 30"],
+    ["Papiertonne", undefined, "7|4|4|2 29|28|24|22|19|16|14|11|9"],
+    ["Gelber Sack oder Gelbe Tonne", undefined, "27|24|23|21|20|16|14|11|8|6|4|1 29"],
+  ],
+};
+
+test("Orte aus der EGST-Abfrage entsprechen dem Original", () => {
+  for (const [ort, tonnen] of Object.entries(EGST)) {
+    assert.equal(PLAENE.filter((p) => p.ort === ort).length, tonnen.length, ort);
+    for (const [art, bezirk, tage] of tonnen) {
+      const p = PLAENE.filter((x) => x.ort === ort && x.art === art && x.bezirk === bezirk);
+      assert.equal(p.length, 1, `${ort} ${art} ${bezirk}`);
+      assert.deepEqual(p[0].termine, ausListe(2027, tage), `${ort} ${art} ${bezirk}`);
+    }
+  }
+});
+
+test("Ochtrup entspricht dem PDF", () => {
+  const tage = (art) => [1, 2, 3, 4, 5].map((tag) => PLAENE.find((p) => p.ort === "Ochtrup" && p.art === art && p.wochentag === tag)?.termine);
+  const liste = (...z) => z.map((x) => ausListe(2027, x));
+  assert.deepEqual(tage("Restmüll"), liste(
+    "18|15|15|12|10|7|5|2 30|27|25|22|20", "19|16|16|13|11|8|6|3 31|28|26|23|21", "20|17|17|14|12|9|7|4|1 29|27|24|22",
+    "21|18|18|15|13|10|8|5|2 30|28|25|23", "22|19|19|16|14|11|9|6|3|1 29|26|24"));
+  assert.deepEqual(tage("Papiertonne"), liste(
+    "4|1|1 30|26|24|21|19|16|13|11|8|6", "5|2|2 31|27|25|22|20|17|14|12|9|7", "6|3|3|1 28|26|23|21|18|15|13|10|8",
+    "7|4|4|2 29|28|24|22|19|16|14|11|9", "8|5|5|3 30|29|25|23|20|17|15|12|10"));
+  assert.deepEqual(tage("Gelber Sack oder Gelbe Tonne"), liste(
+    "4 18|1 15|1 15 30|12 26|10 24|7 21|5 19|2 16 30|13 27|11 25|8 22|6 20", "5 19|2 16|2 16 31|13 27|11 25|8 22|6 20|3 17 31|14 28|12 26|9 23|7 21",
+    "6 20|3 17|3 17|1 14 28|12 26|9 23|7 21|4 18|1 15 29|13 27|10 24|8 22", "7 21|4 18|4 18|2 15 29|13 28|10 24|8 22|5 19|2 16 30|14 28|11 25|9 23",
+    "8 22|5 19|5 19|3 16 30|14 29|11 25|9 23|6 20|3 17|1 15 29|12 26|10 24"));
+  assert.deepEqual(tage("Biotonne"), [...liste(
+    "11 25|8 22|8 20|5 19|3 18 31|14 28|12 26|9 23|6 20|4 18|2 15 29|13 27", "12 26|9 23|9 22|6 20|4 19|1 15 29|13 27|10 24|7 21|5 19|3 16 30|14 28",
+    "13 27|10 24|10 23|7 21|5 20|2 16 30|14 28|11 25|8 22|6 20|4 17|1 15 29", "14 28|11 25|11 24|8 22|7 21|3 17|1 15 29|12 26|9 23|7 21|5 18|2 16 30"), undefined]);
+});
+
 test("Die Antworten decken jede abgelesene Verschiebung ab", () => {
   for (const k of KALENDER) for (const [von, nach] of Object.entries(k.verschoben)) {
     const [konflikt] = berechne({ start: von, wochen: 4 }).konflikte.filter((x) => x.tag === von);
-    if (!konflikt) { // Wochen ohne Feiertag: Betriebsausflug in Ibbenbüren, Woche nach Ostern in Metelen
-      assert.ok(k.ort === "Ibbenbüren" ? von >= "2027-06-07" && von <= "2027-06-11" : k.ort === "Metelen" && von >= "2027-04-06" && von <= "2027-04-08", `${k.ort} ${von}`);
+    if (!konflikt) { // Wochen ohne Feiertag, zum Beispiel wegen eines Betriebsausflugs in Ibbenbüren
+      const [ab, bis] = { Ibbenbüren: ["06-07", "06-11"], Metelen: ["04-06", "04-08"], Altenberge: ["02-23", "02-24"], Saerbeck: ["03-15", "03-15"] }[k.ort] ?? [];
+      assert.ok(von >= `2027-${ab}` && von <= `2027-${bis}`, `${k.ort} ${von}`);
       continue;
     }
     const tage = [konflikt.frueher, konflikt.spaeter, ...werktage(plus(von, -7), plus(von, 7))];
@@ -270,6 +361,7 @@ test("Die Kalenderdatei enthält für jeden Plan genau die abgelesenen Tage", ()
     });
     assert.deepEqual(tage.sort(), p.termine, `${p.ort} ${p.id}`);
     assert.equal(text.includes("Flohmarktbereich"), p.ort === "Neuenkirchen" && p.art === "Biotonne");
+    assert.equal(text.includes("Tippfehler"), p.ort === "Wettringen" && p.art === "Papiertonne");
   }
 });
 

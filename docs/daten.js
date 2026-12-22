@@ -11,18 +11,18 @@ export const ORTE = [
   { name: "Horstmar", telefon: "02558 79-51", mail: ["abfall", "horstmar.de"] },
   { name: "Ibbenbüren", telefon: "05451 931-6800", mail: ["abfallberatung", "ibbenbueren.de"] },
   { name: "Ladbergen", telefon: "05485 81-415", mail: ["info", "ladbergen.de"] },
-  { name: "Laer", telefon: "02554 910-200", mail: ["rathaus", "laer.de"], seite: { titel: "Abfallkalender 2027 der Gemeinde Laer", url: "https://www.laer.de/de/optigov/?ansicht=dienstleistung&eintrag=129" } },
+  { name: "Laer", telefon: "02554 910-200", mail: ["rathaus", "laer.de"] },
   { name: "Lengerich", telefon: "05481 33-508", mail: ["abfallberatung", "lengerich.de"] },
-  { name: "Lienen", telefon: "05483 7396-64", mail: ["info", "lienen.de"], seite: { titel: "Entsorgungskalender der Gemeinde Lienen", url: "https://www.lienen.de/ver-und-entsorgung" } },
+  { name: "Lienen", telefon: "05483 7396-64", mail: ["info", "lienen.de"] },
   { name: "Lotte", telefon: "05404 889-53", mail: ["info", "lotte.de"] },
   { name: "Metelen", telefon: "02556 89-47", mail: ["info", "metelen.de"] },
   { name: "Mettingen", telefon: "05452 52-30", mail: ["info", "mettingen.de"] },
   { name: "Neuenkirchen", telefon: "05973 926-370", mail: ["abfallberatung", "neuenkirchen.de"] },
   { name: "Nordwalde", telefon: "02573 929-137", mail: ["gemeinde", "nordwalde.de"] },
   { name: "Ochtrup", telefon: "02553 73-313", mail: ["post", "ochtrup.de"] },
-  { name: "Recke", telefon: "05453 910-40", mail: ["info", "recke.de"], seite: { titel: "Entsorgungskalender der Gemeinde Recke", url: "https://www.recke.de/Rathaus/Service-Portal.htm?ansicht=dienstleistung&eintrag=137" } },
-  { name: "Rheine", telefon: "05971 9548-712", mail: ["kontakt", "tbrheine.de"] },
-  { name: "Saerbeck", telefon: "02574 89-404", mail: ["info", "saerbeck.de"], seite: { titel: "Abfallkalender 2027 der Gemeinde Saerbeck", url: "https://www.saerbeck.de/Aktuelles/Abfallkalender-2027-werden-zugestellt.html" } },
+  { name: "Recke", telefon: "05453 910-40", mail: ["info", "recke.de"] },
+  { name: "Rheine", telefon: "05971 9548-712", mail: ["kontakt", "tbrheine.de"], seite: { titel: "Abfuhrkalender 2027 der Technischen Betriebe Rheine", url: "https://www.tbrheine.de/entsorgung/muellabfuhr/abfuhrkalender/index.html" } },
+  { name: "Saerbeck", telefon: "02574 89-404", mail: ["info", "saerbeck.de"] },
   { name: "Steinfurt", telefon: "02552 925-253", mail: ["info", "stadt-steinfurt.de"] },
   { name: "Tecklenburg", telefon: "05482 7039-24", mail: ["info", "tecklenburg.de"] },
   { name: "Westerkappeln", telefon: "05404 887-125", mail: ["info", "westerkappeln.de"] },
@@ -42,8 +42,12 @@ const emsdetten = (bezirk, tag, woche, papier) => [
 // Hörstel nennt je Bezirk einzelne Tage, der Wochentag wechselt.
 const hoerstel = (art, bezirke) => Object.entries(bezirke).map(([bezirk, termine]) => ({ art, bezirk: `Bezirk ${bezirk}`, termine }));
 
+// Terminabfrage der Entsorgungsgesellschaft Steinfurt: Stadt oder Gemeinde und Straße wählen, dann 2027.
+const EGST = { titel: "Abfuhrtermine 2027 bei der EGST", url: "https://www.egst.de/de/abfallabholung/" };
+
 /*
- * Kalender der Kommunen für 2027, abgelesen aus den Original-PDFs am 22.12.2026.
+ * Kalender der Kommunen für 2027, abgelesen am 22.12.2026 aus den Original-PDFs oder aus der
+ * Terminabfrage der EGST.
  *
  * touren:     woche ist der Montag der ersten Abfuhrwoche, tage sind die möglichen
  *             Wochentage (1 = Montag bis 5 = Freitag).
@@ -283,5 +287,149 @@ export const KALENDER = [
       }),
     ],
     verschoben: {},
+  },
+  {
+    ort: "Ochtrup", jahr: 2027,
+    quelle: { titel: "Abfallkalender 2027, Stadt Ochtrup", url: "https://www.ochtrup.de/dokumente/bauen-umwelt/abfallkalender-2027.pdf" },
+    // Die Innenbereiche 1 bis 4 liegen auf Montag bis Donnerstag, 5, 6 und der Außenbereich auf Freitag.
+    // Der Wochentag reicht deshalb. Die Biotonne kommt nur im Innenbereich.
+    touren: [
+      { art: "Restmüll", wochen: 4, woche: "2027-01-18", tage: [1, 2, 3, 4, 5] },
+      { art: "Biotonne", wochen: 2, woche: "2027-01-11", tage: [1, 2, 3, 4] },
+      { art: "Papiertonne", wochen: 4, woche: "2027-01-04", tage: [1, 2, 3, 4, 5] },
+      { art: "Gelber Sack oder Gelbe Tonne", wochen: 2, woche: "2027-01-04", tage: [1, 2, 3, 4, 5] },
+    ],
+    verschoben: {
+      "2027-03-22": "2027-03-20", "2027-03-23": "2027-03-22", "2027-03-24": "2027-03-23", "2027-03-25": "2027-03-24",
+      "2027-03-29": "2027-03-30", "2027-03-30": "2027-03-31", "2027-03-31": "2027-04-01", "2027-04-01": "2027-04-02", "2027-04-02": "2027-04-03",
+      "2027-05-06": "2027-05-07",
+      "2027-05-17": "2027-05-18", "2027-05-18": "2027-05-19", "2027-05-19": "2027-05-20", "2027-05-20": "2027-05-21",
+      "2027-05-27": "2027-05-28", "2027-05-28": "2027-05-29",
+      "2027-11-01": "2027-11-02", "2027-11-02": "2027-11-03", "2027-11-03": "2027-11-04", "2027-11-04": "2027-11-05",
+    },
+  },
+  {
+    ort: "Altenberge", jahr: 2027, quelle: EGST,
+    // Restmüll, Bio und Gelb sind überall gleich. Am 23. und 24. Februar ohne Feiertag, steht so in der Abfrage.
+    touren: [
+      { art: "Restmüll", wochen: 2, woche: "2027-01-04", tage: [3] },
+      { art: "Biotonne", wochen: 2, woche: "2027-01-11", tage: [3] },
+      { art: "Papiertonne", bezirk: "Innenbereich", wochen: 4, woche: "2027-01-18", tage: [5] },
+      { art: "Papiertonne", bezirk: "Außenbereich westlich der L 510", wochen: 8, woche: "2027-02-15", tage: [5] },
+      { art: "Papiertonne", bezirk: "Außenbereich östlich der L 510", wochen: 8, woche: "2027-01-18", tage: [5] },
+      { art: "Gelber Sack oder Gelbe Tonne", wochen: 2, woche: "2027-01-11", tage: [2] },
+    ],
+    verschoben: {
+      "2027-02-23": "2027-02-22", "2027-02-24": "2027-02-23", "2027-03-23": "2027-03-22", "2027-03-24": "2027-03-23", "2027-03-31": "2027-04-01",
+      "2027-05-18": "2027-05-19", "2027-05-19": "2027-05-20", "2027-11-02": "2027-11-03", "2027-11-03": "2027-11-04",
+    },
+  },
+  {
+    ort: "Laer", jahr: 2027, quelle: EGST,
+    touren: [
+      { art: "Restmüll", wochen: 2, woche: "2027-01-04", tage: [2] },
+      { art: "Biotonne", wochen: 2, woche: "2027-01-04", tage: [1] },
+      { art: "Papiertonne", wochen: 4, woche: "2027-01-25", tage: [1] },
+      { art: "Gelber Sack oder Gelbe Tonne", wochen: 2, woche: "2027-01-11", tage: [4] },
+    ],
+    verschoben: {
+      "2027-03-22": "2027-03-20", "2027-03-25": "2027-03-24", "2027-03-29": "2027-03-30", "2027-03-30": "2027-03-31", "2027-05-06": "2027-05-07",
+      "2027-05-17": "2027-05-18", "2027-05-20": "2027-05-21", "2027-11-01": "2027-11-02", "2027-11-04": "2027-11-05",
+    },
+  },
+  {
+    ort: "Lienen", jahr: 2027, quelle: EGST,
+    touren: [
+      { art: "Restmüll", wochen: 4, woche: "2027-01-25", tage: [4] },
+      { art: "Biotonne", wochen: 2, woche: "2027-01-04", tage: [4] },
+      { art: "Papiertonne", wochen: 4, woche: "2027-01-11", tage: [4] },
+      { art: "Gelber Sack oder Gelbe Tonne", wochen: 2, woche: "2027-01-04", tage: [3] },
+    ],
+    verschoben: {
+      "2027-03-25": "2027-03-24", "2027-03-31": "2027-04-01", "2027-04-01": "2027-04-02", "2027-05-06": "2027-05-07", "2027-05-20": "2027-05-21",
+      "2027-05-27": "2027-05-28", "2027-11-04": "2027-11-05",
+    },
+  },
+  {
+    ort: "Mettingen", jahr: 2027, quelle: EGST,
+    touren: [
+      { art: "Restmüll", wochen: 4, woche: "2027-01-11", tage: [3] },
+      { art: "Biotonne", wochen: 2, woche: "2027-01-04", tage: [3] },
+      { art: "Papiertonne", wochen: 4, woche: "2027-01-25", tage: [3] },
+      { art: "Gelber Sack oder Gelbe Tonne", wochen: 2, woche: "2027-01-04", tage: [4] },
+    ],
+    verschoben: {
+      "2027-03-24": "2027-03-23", "2027-03-31": "2027-04-01", "2027-04-01": "2027-04-02", "2027-05-19": "2027-05-20", "2027-05-27": "2027-05-28",
+      "2027-11-03": "2027-11-04",
+    },
+  },
+  {
+    ort: "Nordwalde", jahr: 2027, quelle: EGST,
+    // Der 6. November fehlt bei der EGST und stammt aus dem Kalender auf nordwalde.de.
+    touren: [
+      { art: "Restmüll", wochen: 2, woche: "2027-01-04", tage: [3] },
+      { art: "Biotonne", wochen: 2, woche: "2027-01-11", tage: [3] },
+      { art: "Papiertonne", wochen: 4, woche: "2027-01-04", tage: [5] },
+      { art: "Gelber Sack oder Gelbe Tonne", wochen: 2, woche: "2026-12-28", tage: [5] },
+    ],
+    verschoben: {
+      "2027-01-01": "2027-01-02", "2027-03-26": "2027-03-25", "2027-05-07": "2027-05-08", "2027-05-21": "2027-05-22", "2027-11-05": "2027-11-06",
+    },
+  },
+  {
+    ort: "Recke", jahr: 2027, quelle: EGST,
+    touren: [
+      { art: "Restmüll", wochen: 4, woche: "2027-01-04", tage: [4] },
+      { art: "Biotonne", wochen: 2, woche: "2027-01-11", tage: [4] },
+      { art: "Papiertonne", wochen: 4, woche: "2027-01-18", tage: [4] },
+      { art: "Gelber Sack oder Gelbe Tonne", wochen: 4, woche: "2027-01-18", tage: [2] },
+    ],
+    verschoben: {
+      "2027-03-25": "2027-03-24", "2027-04-01": "2027-04-02", "2027-05-06": "2027-05-07", "2027-05-20": "2027-05-21", "2027-05-27": "2027-05-28",
+      "2027-11-04": "2027-11-05",
+    },
+  },
+  {
+    ort: "Saerbeck", jahr: 2027, quelle: EGST,
+    // 13. März ohne Feiertag in der Woche, steht so in der Abfrage.
+    touren: [
+      { art: "Restmüll", wochen: 4, woche: "2027-01-18", tage: [4] },
+      { art: "Biotonne", wochen: 2, woche: "2027-01-04", tage: [2] },
+      { art: "Papiertonne", wochen: 4, woche: "2027-01-04", tage: [4] },
+      { art: "Gelber Sack oder Gelbe Tonne", wochen: 2, woche: "2027-01-04", tage: [1] },
+    ],
+    verschoben: {
+      "2027-03-15": "2027-03-13", "2027-03-29": "2027-03-30", "2027-05-27": "2027-05-26",
+    },
+  },
+  {
+    ort: "Westerkappeln", jahr: 2027, quelle: EGST,
+    touren: [
+      { art: "Restmüll", wochen: 4, woche: "2027-01-11", tage: [2] },
+      { art: "Biotonne", wochen: 2, woche: "2027-01-04", tage: [2] },
+      { art: "Papiertonne", wochen: 4, woche: "2027-01-25", tage: [2] },
+      { art: "Gelber Sack oder Gelbe Tonne", bezirk: "nördlich von Mettinger und Osnabrücker Straße", wochen: 2, woche: "2027-01-11", tage: [3] },
+      { art: "Gelber Sack oder Gelbe Tonne", bezirk: "südlich von Mettinger und Osnabrücker Straße", wochen: 2, woche: "2027-01-11", tage: [4] },
+    ],
+    verschoben: {
+      "2027-03-23": "2027-03-22", "2027-03-24": "2027-03-23", "2027-03-25": "2027-03-24", "2027-03-30": "2027-03-31", "2027-05-06": "2027-05-07",
+      "2027-05-18": "2027-05-19", "2027-05-19": "2027-05-20", "2027-05-20": "2027-05-21", "2027-11-02": "2027-11-03", "2027-11-03": "2027-11-04",
+      "2027-11-04": "2027-11-05",
+    },
+  },
+  {
+    ort: "Wettringen", jahr: 2027, quelle: EGST,
+    // 2026 fuhr die Außentour bei Restmüll und Papier freitags, für 2027 nennt die EGST überall Donnerstag.
+    touren: [
+      { art: "Restmüll", wochen: 4, woche: "2027-01-18", tage: [4] },
+      { art: "Biotonne", wochen: 2, woche: "2027-01-11", tage: [4] },
+      { art: "Papiertonne", wochen: 4, woche: "2027-01-04", tage: [4] },
+      { art: "Gelber Sack oder Gelbe Tonne", wochen: 4, woche: "2027-01-25", tage: [3] },
+    ],
+    verschoben: {
+      "2027-03-24": "2027-03-23", "2027-03-25": "2027-03-24", "2027-04-01": "2027-04-02", "2027-05-06": "2027-05-07", "2027-05-19": "2027-05-20",
+      "2027-05-20": "2027-05-21", "2027-05-27": "2027-05-28", "2027-11-03": "2027-11-04", "2027-11-04": "2027-11-05",
+    },
+    hinweise: { "2027-10-14": "Bei der EGST steht stattdessen Sonntag, 14. November, vermutlich ein Tippfehler" },
   },
 ];
