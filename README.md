@@ -71,14 +71,15 @@ npm test    # braucht Node 20 oder neuer
 | Neuenkirchen | vollständig, Gelber Sack nach Ortsteil |
 | Ochtrup | vollständig, 7 Bezirke, der Wochentag reicht |
 | Altenberge | vollständig (EGST), Papier nach Gebiet, im Außenbereich alle 8 Wochen |
-| Laer, Lienen, Mettingen | vollständig (EGST) |
+| Laer | vollständig (EGST) |
+| Lienen, Mettingen | vollständig, stimmt mit der EGST überein |
 | Recke | vollständig (EGST), Januar bis Juni zusätzlich mit dem Kalender der Gemeinde verglichen |
 | Nordwalde | vollständig (EGST), die Gelbe Tonne am 6. November fehlt dort und stammt aus dem Kalender der Gemeinde |
-| Saerbeck | vollständig (EGST), Gelb im März auch ohne Feiertag vorgezogen |
+| Saerbeck | vollständig, Gelb im März auch ohne Feiertag vorgezogen, stimmt mit der EGST überein |
 | Westerkappeln | vollständig (EGST), Gelber Sack nördlich und südlich der L599/L595 |
 | Wettringen | vollständig (EGST), zwei Punkte offen, siehe unten |
 | Rheine | vollständig (EGST, alle 1.100 Adressen), Papier und Gelb nach dem nächsten Termin |
-| Greven | vollständig (EGST, alle 435 Adressen), Papier einmal im Monat. Die Stadt zeigte am 22.12.2026 noch den Kalender 2026 |
+| Greven | vollständig (Grevenkalender, Straßen aus der EGST, alle 435 Adressen), Papier einmal im Monat |
 
 "EGST" heißt: abgelesen aus der [Terminabfrage der EGST](https://www.egst.de/de/abfallabholung/), weil kein lesbarer Kalender der Gemeinde vorlag.
 
@@ -87,17 +88,22 @@ Offen in Wettringen:
 - Für Papier nennt die EGST Sonntag, 14. November, dafür fehlt Donnerstag, 14. Oktober. Eingetragen ist der Oktobertermin mit Hinweis.
 - 2026 fuhr die Außentour bei Restmüll und Papier freitags. Für 2027 nennt die EGST auch dort Donnerstag.
 
-Termine für große Container veröffentlicht bisher nur Ibbenbüren. Überall sonst fragt die Seite danach, ebenso nach Ablauf eines Kalenders.
+Termine für große Container veröffentlicht nach bisherigem Stand nur Ibbenbüren. Überall sonst fragt die Seite danach, ebenso nach Ablauf eines Kalenders.
 
-Der Abgleich mit der EGST (22.12.2026, 2.571 Adressen, in großen Orten außer Greven und Rheine Stichproben) ergab nur diese Unterschiede. Es gilt jeweils das Original der Kommune, so steht es auch in `KORREKTUREN`:
+Der Abgleich mit der EGST (22.12.2026, 2.571 Adressen, in großen Orten außer Greven und Rheine Stichproben; 23.12.2026 die Originale von Greven, Lienen, Mettingen und Saerbeck) ergab diese Unterschiede. Es gilt jeweils das Original der Kommune, so steht es auch in `KORREKTUREN`:
 
 | Kommune | EGST | Original, so eingetragen |
 |---|---|---|
+| Greven, Restmüll Bezirk 1 | 12. Januar | 11. Januar |
+| Greven, Gelb Bezirk 4 | 13. Januar und 25. August | 12. Januar und 24. August |
+| Greven, Papier Bezirk 1 | 30. April fehlt | 30. April und 7. Mai |
 | Hörstel, Restmüll 1 B | 26. Januar fehlt | 26. Januar |
 | Ladbergen | Restmüll am 31. Dezember fehlt, Bio 16. und 30. März | 31. Dezember, 16. und 30. April |
 | Lengerich, Bio montags | 25. Oktober fehlt | 25. Oktober |
 | Lotte-Büren, Gelb | 31. März | 30. März |
 | Nordwalde, Gelb | 6. November fehlt | 6. November |
+
+Der Grevenkalender druckt außerdem Abfuhren am Sonntag, 21. März. Eingetragen bleibt Samstag, der 20., wie bei der EGST.
 
 Ohne Original, nur aus dem Rhythmus geschlossen und deshalb mit Hinweis im Kalender: Wettringen, Papier (14. Oktober statt 14. November) und Rheine, Ahseweg, Papier (4. statt 7. Januar).
 

@@ -283,9 +283,10 @@ test("Orte aus der EGST-Abfrage entsprechen dem Original", () => {
 });
 
 // Alle verschiedenen Pläne aus 435 Adressen in Greven und 1.100 in Rheine.
+// Greven ist an vier Tagen nach dem Grevenkalender berichtigt.
 const STRASSENWEISE = {
   Greven: [
-    ["Restmüll", "12 25|8 22|8 20|5 19|3 18 31|14 28|12 26|9 23|6 20|4 18|2 15 29|13 27"],
+    ["Restmüll", "11 25|8 22|8 20|5 19|3 18 31|14 28|12 26|9 23|6 20|4 18|2 15 29|13 27"],
     ["Restmüll", "2 15 29|12 26|12 25|9 23|8 22|4 18|2 16 30|13 27|10 24|8 22|6 19|3 17 31"],
     ["Restmüll", "13 27|10 24|10 23|7 21|5 20|2 16 30|14 28|11 25|8 22|6 20|4 17|1 15 29"],
     ["Restmüll", "12 26|9 23|9 22|6 20|4 19|1 15 29|13 27|10 24|7 21|5 19|3 16 30|14 28"],
@@ -295,14 +296,14 @@ const STRASSENWEISE = {
     ["Biotonne", "6 20|3 17|3 17|1 14 28|12 26|9 23|7 21|4 18|1 15 29|13 27|10 24|8 22"],
     ["Biotonne", "5 19|2 16|2 16 31|13 27|11 25|8 22|6 20|3 17 31|14 28|12 26|9 23|7 21"],
     ["Biotonne", "7 21|4 18|4 18|2 15 29|13 28|10 24|8 22|5 19|2 16 30|14 28|11 25|9 23"],
-    ["Papiertonne", "2|5|5|3|7|4|2|6|3|1|5|3"],
+    ["Papiertonne", "2|5|5|3 30|7|4|2|6|3|1|5|3"],
     ["Papiertonne", "15|19|19|16|21|18|16|20|17|15|19|17"],
     ["Papiertonne", "22|26|27|23|29|25|23|27|24|22|26|24"],
     ["Papiertonne", "8|12|12|9|14|11|9|13|10|8|12|10"],
     ["Gelber Sack oder Gelbe Tonne", "2 15 29|12 26|12 25|9 23|8 22|4 18|2 16 30|13 27|10 24|8 22|6 19|3 17 31"],
     ["Gelber Sack oder Gelbe Tonne", "11 25|8 22|8 20|5 19|3 18 31|14 28|12 26|9 23|6 20|4 18|2 15 29|13 27"],
     ["Gelber Sack oder Gelbe Tonne", "14 28|11 25|11 24|8 22|7 21|2 17|1 15 29|12 26|9 23|7 21|5 18|2 16 30"],
-    ["Gelber Sack oder Gelbe Tonne", "13 27|10 24|10 23|7 21|5 20|1 16 30|14 28|11 25|8 22|6 20|4 17|1 15 29"],
+    ["Gelber Sack oder Gelbe Tonne", "12 27|10 24|10 23|7 21|5 20|1 16 30|14 28|11 24|8 22|6 20|4 17|1 15 29"],
   ],
   Rheine: [
     ["Restmüll", "2 15 29|12 26|12 27|9 23|7 22|4 18|2 16 30|13 27|10 24|8 22|6 19|3 17 31"],
@@ -352,7 +353,7 @@ const STRASSENWEISE = {
   ],
 };
 
-test("Greven und Rheine entsprechen der Abfrage aller Straßen", () => {
+test("Greven und Rheine entsprechen der Abfrage aller Straßen, Greven berichtigt nach dem Original", () => {
   for (const [ort, plaene] of Object.entries(STRASSENWEISE)) {
     const unsere = PLAENE.filter((p) => p.ort === ort);
     assert.equal(unsere.length, plaene.length, ort);
@@ -388,7 +389,7 @@ test("Die Antworten decken jede abgelesene Verschiebung ab", () => {
   for (const k of KALENDER) for (const [von, nach] of Object.entries(k.verschoben)) {
     const [konflikt] = berechne({ start: von, wochen: 4 }).konflikte.filter((x) => x.tag === von);
     if (!konflikt) { // Wochen ohne Feiertag, zum Beispiel wegen eines Betriebsausflugs in Ibbenbüren
-      const [ab, bis] = { Ibbenbüren: ["06-07", "06-11"], Metelen: ["04-06", "04-08"], Altenberge: ["02-23", "02-24"], Saerbeck: ["03-15", "03-15"], Greven: ["01-11", "01-11"], Rheine: ["12-24", "12-24"] }[k.ort] ?? [];
+      const [ab, bis] = { Ibbenbüren: ["06-07", "06-11"], Metelen: ["04-06", "04-08"], Altenberge: ["02-23", "02-24"], Saerbeck: ["03-15", "03-15"], Rheine: ["12-24", "12-24"] }[k.ort] ?? [];
       assert.ok(von >= `2027-${ab}` && von <= `2027-${bis}`, `${k.ort} ${von}`);
       continue;
     }
