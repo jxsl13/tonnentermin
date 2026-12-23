@@ -46,11 +46,15 @@ const hoerstel = (art, bezirke) => Object.entries(bezirke).map(([bezirk, termine
 const EGST = { titel: "Abfuhrtermine 2027 bei der EGST", url: "https://www.egst.de/de/abfallabholung/" };
 
 /*
- * Bekannte Fehler in der Terminabfrage der EGST, Stand 22.12.2026. Die Seite fragt live dort ab und
+ * Bekannte Fehler in der Terminabfrage der EGST, Stand 23.12.2026. Die Seite fragt live dort ab und
  * berichtigt diese Tage nach dem Original der Kommune. weg: falsche Tage, dazu: richtige Tage,
  * bei: ein Tag, an dem man die betroffene Tour erkennt. Ist der Fehler behoben, bleibt alles, wie es ist.
  */
 export const KORREKTUREN = [
+  { ort: "Greven", art: "Restmüll", bei: "2027-01-25", weg: ["2027-01-12"], dazu: ["2027-01-11"] },
+  { ort: "Greven", art: "Gelber Sack oder Gelbe Tonne", weg: ["2027-01-13"], dazu: ["2027-01-12"] },
+  { ort: "Greven", art: "Gelber Sack oder Gelbe Tonne", weg: ["2027-08-25"], dazu: ["2027-08-24"] },
+  { ort: "Greven", art: "Papiertonne", bei: "2027-05-07", dazu: ["2027-04-30"] },
   { ort: "Hörstel", art: "Restmüll", bei: "2027-02-23", dazu: ["2027-01-26"] },
   { ort: "Ladbergen", art: "Restmüll", dazu: ["2027-12-31"] },
   { ort: "Ladbergen", art: "Biotonne", weg: ["2027-03-16", "2027-03-30"], dazu: ["2027-04-16", "2027-04-30"] },
@@ -63,7 +67,7 @@ export const KORREKTUREN = [
 ];
 
 /*
- * Kalender der Kommunen für 2027, abgelesen am 22.12.2026 aus den Original-PDFs oder aus der
+ * Kalender der Kommunen für 2027, abgelesen am 22. und 23.12.2026 aus den Original-PDFs oder aus der
  * Terminabfrage der EGST. Die Seite braucht sie für große Container und dann, wenn die
  * Live-Abfrage ausfällt oder eine Straße dort fehlt.
  *
@@ -369,7 +373,8 @@ export const KALENDER = [
     },
   },
   {
-    ort: "Lienen", jahr: 2027, quelle: EGST,
+    ort: "Lienen", jahr: 2027,
+    quelle: { titel: "Entsorgungskalender 2027, Gemeinde Lienen", url: "https://www.lienen.de/fileadmin/dateien/Dateien_nach_Jahren/2027/Entsorgungskalender_2027.pdf" },
     touren: [
       { art: "Restmüll", wochen: 4, woche: "2027-01-25", tage: [4] },
       { art: "Biotonne", wochen: 2, woche: "2027-01-04", tage: [4] },
@@ -382,7 +387,8 @@ export const KALENDER = [
     },
   },
   {
-    ort: "Mettingen", jahr: 2027, quelle: EGST,
+    ort: "Mettingen", jahr: 2027,
+    quelle: { titel: "Entsorgungskalender 2027, Gemeinde Mettingen", url: "https://www.mettingen.de/img/shop-produkte/dienst-2/pdf/dienst-2-entsorgungskalender-2027-186570.pdf" },
     touren: [
       { art: "Restmüll", wochen: 4, woche: "2027-01-11", tage: [3] },
       { art: "Biotonne", wochen: 2, woche: "2027-01-04", tage: [3] },
@@ -421,8 +427,9 @@ export const KALENDER = [
     },
   },
   {
-    ort: "Saerbeck", jahr: 2027, quelle: EGST,
-    // 13. März ohne Feiertag in der Woche, steht so in der Abfrage.
+    ort: "Saerbeck", jahr: 2027,
+    quelle: { titel: "Abfallkalender 2027, Gemeinde Saerbeck", url: "https://www.saerbeck.de/city_info/display/dokument/show.cfm?region_id=352&id=417667" },
+    // 13. März ohne Feiertag in der Woche, steht so im Kalender.
     touren: [
       { art: "Restmüll", wochen: 4, woche: "2027-01-18", tage: [4] },
       { art: "Biotonne", wochen: 2, woche: "2027-01-04", tage: [2] },
@@ -464,24 +471,26 @@ export const KALENDER = [
     hinweise: { "2027-10-14": "Bei der EGST steht stattdessen Sonntag, 14. November, vermutlich ein Tippfehler" },
   },
   {
-    ort: "Greven", jahr: 2027, quelle: EGST,
-    // Der Wochentag reicht, nur Papier kommt einmal im Monat. Restmüll und Gelb weichen an drei Tagen voneinander ab.
+    ort: "Greven", jahr: 2027,
+    quelle: { titel: "Grevenkalender 2027, Stadt Greven", url: "https://www.greven.net/rathaus_service/service/entsorgung/inhaltsseiten-entsorgung/abfallkalender.php" },
+    // Der Wochentag reicht, nur Papier kommt einmal im Monat. Restmüll und Gelb weichen an einzelnen Tagen voneinander ab.
+    // Der Kalender druckt am Sonntag, 21. März, Abfuhren. Hier gilt wie bei der EGST Samstag, der 20.
     touren: [
       { art: "Restmüll", wochen: 2, woche: "2027-01-11", tage: [1, 2, 3, 4] },
       { art: "Restmüll", wochen: 2, woche: "2026-12-28", tage: [5] },
       { art: "Biotonne", wochen: 2, woche: "2027-01-04", tage: [1, 2, 3, 4, 5] },
-      { art: "Papiertonne", termine: "2 | 5 | 5 | 3 | 7 | 4 | 2 | 6 | 3 | 1 | 5 | 3", text: "1. Freitag im Monat" },
+      { art: "Papiertonne", termine: "2 | 5 | 5 | 3 30 | 7 | 4 | 2 | 6 | 3 | 1 | 5 | 3", text: "1. Freitag im Monat" },
       { art: "Papiertonne", termine: "15 | 19 | 19 | 16 | 21 | 18 | 16 | 20 | 17 | 15 | 19 | 17", text: "3. Freitag im Monat" },
       { art: "Papiertonne", termine: "22 | 26 | 27 | 23 | 29 | 25 | 23 | 27 | 24 | 22 | 26 | 24", text: "4. Freitag im Monat" },
       { art: "Papiertonne", termine: "8 | 12 | 12 | 9 | 14 | 11 | 9 | 13 | 10 | 8 | 12 | 10", text: "2. Freitag im Monat" },
       { art: "Gelber Sack oder Gelbe Tonne", wochen: 2, woche: "2026-12-28", tage: [5] },
       { art: "Gelber Sack oder Gelbe Tonne", wochen: 2, woche: "2027-01-11", tage: [1, 3, 4],
         verschoben: {
-          "2027-01-11": "2027-01-11", "2027-06-02": "2027-06-01", "2027-06-03": "2027-06-02",
+          "2027-01-13": "2027-01-12", "2027-06-02": "2027-06-01", "2027-06-03": "2027-06-02", "2027-08-25": "2027-08-24",
         } },
     ],
     verschoben: {
-      "2027-01-01": "2027-01-02", "2027-01-11": "2027-01-12", "2027-03-22": "2027-03-20", "2027-03-23": "2027-03-22", "2027-03-24": "2027-03-23",
+      "2027-01-01": "2027-01-02", "2027-03-22": "2027-03-20", "2027-03-23": "2027-03-22", "2027-03-24": "2027-03-23",
       "2027-03-25": "2027-03-24", "2027-03-26": "2027-03-25", "2027-03-29": "2027-03-30", "2027-03-30": "2027-03-31", "2027-03-31": "2027-04-01",
       "2027-04-01": "2027-04-02", "2027-04-02": "2027-04-03", "2027-05-06": "2027-05-07", "2027-05-07": "2027-05-08", "2027-05-17": "2027-05-18",
       "2027-05-18": "2027-05-19", "2027-05-19": "2027-05-20", "2027-05-20": "2027-05-21", "2027-05-21": "2027-05-22", "2027-05-27": "2027-05-28",
