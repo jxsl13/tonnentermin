@@ -422,11 +422,9 @@ function eintraege() {
   return tonnen.flatMap((t) => {
     if (t.plan) return [{ id: t.plan.id, titel: t.art, notiz: "Angaben ohne Gewähr. Es gilt der Kalender der Stadt oder Gemeinde.", termine: t.plan.termine, verschoben: t.plan.verschoben, hinweise: t.plan.hinweise }];
     const { termine, verschoben, pruefen } = t.ergebnis;
-    const id = `${t.art} ${t.start} ${t.wochen}`;
-    return [
-      { id, titel: t.art, notiz: `Selbst eingetragen, ${t.wochen === 1 ? "jede Woche" : `alle ${t.wochen} Wochen`}.`, termine: termine.filter((d) => !pruefen.includes(d)), verschoben },
-      { id: `${id} pruefen`, titel: `${t.art}: Feiertag, Abfuhrtag prüfen`, notiz: `Wegen eines Feiertags kommt die Abfuhr wahrscheinlich an einem anderen Tag. Abfallberatung: ${ort.telefon}, ${mailadresse()}`, termine: pruefen },
-    ];
+    const frage = { titel: `${t.art}: Feiertag, Abfuhrtag prüfen`, notiz: `Wegen eines Feiertags kommt die Abfuhr wahrscheinlich an einem anderen Tag. Abfallberatung: ${ort.telefon}, ${mailadresse()}` };
+    return [{ id: `${t.art} ${t.start} ${t.wochen}`, titel: t.art, notiz: `Selbst eingetragen, ${t.wochen === 1 ? "jede Woche" : `alle ${t.wochen} Wochen`}.`,
+      termine, verschoben, abweichend: Object.fromEntries(pruefen.map((d) => [d, frage])) }];
   });
 }
 
