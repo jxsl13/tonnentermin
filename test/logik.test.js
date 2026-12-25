@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { KALENDER, KORREKTUREN, ORTE } from "../docs/daten.js";
 import { beschreibe, gebiete, liste, sucheStrassen, termine, terminliste, tonnenAus } from "../docs/live.js";
-import { angaben, ausListe, berechne, erkenneSerie, feiertag, heute, naechsterBesuch, plaeneAus, plus, schreibeICS, schreibeMail, trigger, werktage, wochentag } from "../docs/logik.js";
+import { angaben, ausListe, berechne, feiertag, heute, naechsterBesuch, plaeneAus, plus, schreibeICS, schreibeMail, serienAus, trigger, werktage, wochentag } from "../docs/logik.js";
 
 const PLAENE = plaeneAus(KALENDER);
 const plan = (ort, art, wochentag, wochen, bezirk) => PLAENE.find((p) => p.ort === ort && p.art === art && p.wochentag === wochentag && p.wochen === wochen && p.bezirk === bezirk);
@@ -421,9 +421,15 @@ test("Feiertagswochen: fragen statt raten", () => {
 });
 
 test("Serie mit verschobenem Tag", () => {
-  const s = erkenneSerie(plan("Ibbenbüren", "Papiercontainer", 1, 2).termine);
-  assert.deepEqual([s.takt, s.anzahl, s.ausfall, s.einzeln], [14, 26, ["2027-03-29"], ["2027-03-30"]]);
-  assert.equal(erkenneSerie(["2027-01-04", "2027-01-13", "2027-02-20"]).start, undefined);
+  const { termine } = plan("Ibbenbüren", "Papiercontainer", 1, 2);
+  const [s, ...rest] = serienAus(termine);
+  assert.deepEqual([s.takt, s.tage, rest], [14, termine, []]);
+  assert.deepEqual(termine.filter((t, i) => t !== plus(s.start, i * 14)), ["2027-03-30"]);
+  // Fällt eine Abfuhr aus, beginnt danach eine zweite Serie.
+  const luecke = Array.from({ length: 12 }, (_, i) => plus("2027-01-04", 7 * i)).filter((t) => t !== "2027-02-15");
+  assert.deepEqual(serienAus(luecke).map((x) => [x.start, x.takt, x.tage.length]), [["2027-01-04", 7, 6], ["2027-02-22", 7, 5]]);
+  assert.deepEqual(serienAus(["2027-01-04"]), [{ start: "2027-01-04", tage: ["2027-01-04"] }]);
+  assert.deepEqual(serienAus([]), []);
 });
 
 test("Erinnerung und Datum", () => {
@@ -439,26 +445,58 @@ test("Kalenderdatei ist normgerecht", () => {
   const ics = (ab, vorher = 1) => schreibeICS({ ort: "Ibbenbüren", ab, erinnerung: { vorher, uhr: "18:00" }, eintraege: [{ id: p.id, titel: p.art, notiz: "Grüße, " + "ä".repeat(80), termine: p.termine, verschoben: p.verschoben }] });
   const text = ics("2026-12-22");
   for (const z of text.split("\r\n")) assert.ok(Buffer.byteLength(z) <= 75 && !z.includes("\n"), z);
-  assert.match(text, /RRULE:FREQ=WEEKLY;INTERVAL=2;COUNT=26\r\nEXDATE;VALUE=DATE:20270329/);
-  assert.equal(new Set(text.match(/UID:.*/g)).size, 2);
+  assert.match(text, /RRULE:FREQ=WEEKLY;INTERVAL=2;COUNT=26\r\n/);
+  assert.match(text, /DTSTART;VALUE=DATE:20270330\r\nDTEND;VALUE=DATE:20270331\r\nRECURRENCE-ID;VALUE=DATE:20270329\r\n/);
+  assert.equal(text.match(/BEGIN:VEVENT/g).length, 2);
+  assert.equal(new Set(text.match(/UID:.*/g)).size, 1);
   const spaet = ics("2027-06-09", 0);
   assert.ok(spaet.includes("DTSTART;VALUE=DATE:20270621") && !spaet.includes("VALARM"));
 });
 
-test("Die Kalenderdatei enthält für jeden Plan genau die abgelesenen Tage", () => {
-  for (const p of PLAENE) {
-    const text = schreibeICS({ ort: p.ort, ab: "2027-01-01", erinnerung: { vorher: 1, uhr: "18:00" }, eintraege: [{ id: p.id, titel: p.art, notiz: "", termine: p.termine, verschoben: p.verschoben, hinweise: p.hinweise }] }).replaceAll("\r\n ", "");
-    const tage = text.split("BEGIN:VEVENT").slice(1).flatMap((e) => {
-      const tag = (m) => m.replace(/(\d{4})(\d\d)(\d\d)/, "$1-$2-$3");
-      const start = tag(e.match(/DTSTART;VALUE=DATE:(\d+)/)[1]);
-      const regel = e.match(/INTERVAL=(\d+);COUNT=(\d+)/);
-      const ohne = [...e.matchAll(/EXDATE;VALUE=DATE:(\d+)/g)].map((m) => tag(m[1]));
-      return regel ? Array.from({ length: +regel[2] }, (_, i) => plus(start, 7 * regel[1] * i)).filter((t) => !ohne.includes(t)) : [start];
-    });
-    assert.deepEqual(tage.sort(), p.termine, `${p.ort} ${p.id}`);
-    assert.equal(text.includes("Flohmarktbereich"), p.ort === "Neuenkirchen" && p.art === "Biotonne");
-    assert.equal(text.includes("Tippfehler"), p.ort === "Wettringen" && p.art === "Papiertonne");
+/** Liest die Kalenderdatei wie ein Kalender: Serie ausrollen, dann die Ausnahmen einsetzen. */
+function lies(text) {
+  const tag = (m) => m?.replace(/(\d{4})(\d\d)(\d\d)/, "$1-$2-$3");
+  const serien = new Map();
+  for (const e of text.replaceAll("\r\n ", "").split("BEGIN:VEVENT").slice(1)) {
+    const uid = e.match(/UID:(.*)/)[1], start = tag(e.match(/DTSTART;VALUE=DATE:(\d+)/)[1]), titel = e.match(/SUMMARY:(.*)/)[1];
+    const platz = tag(e.match(/RECURRENCE-ID;VALUE=DATE:(\d+)/)?.[1]);
+    const [, wochen = 1, anzahl = 1] = e.match(/INTERVAL=(\d+);COUNT=(\d+)/) ?? [];
+    if (platz) {
+      const s = serien.get(uid), i = s.findIndex((x) => x.platz === platz);
+      assert.ok(i >= 0, `${uid} ${platz}`);
+      // Regel von Outlook: nicht auf oder über den Platz davor oder danach
+      assert.ok((!s[i - 1] || start > s[i - 1].platz) && (!s[i + 1] || start < s[i + 1].platz), `${uid} ${start}`);
+      s[i] = { platz, tag: start, titel };
+    } else {
+      assert.ok(!serien.has(uid), uid);
+      serien.set(uid, Array.from({ length: +anzahl }, (_, i) => plus(start, 7 * wochen * i)).map((t) => ({ platz: t, tag: t, titel })));
+    }
   }
+  return [...serien.values()];
+}
+
+test("Die Kalenderdatei enthält für jeden Plan eine Serie mit genau den abgelesenen Tagen", () => {
+  for (const p of PLAENE) for (const ab of ["2027-01-01", "2027-05-10"]) {
+    const text = schreibeICS({ ort: p.ort, ab, erinnerung: { vorher: 1, uhr: "18:00" }, eintraege: [{ id: p.id, titel: p.art, notiz: "", termine: p.termine, verschoben: p.verschoben, hinweise: p.hinweise }] });
+    const serien = lies(text);
+    assert.equal(serien.length, 1, `${p.ort} ${p.id}`);
+    assert.deepEqual(serien[0].map((x) => x.tag), p.termine.filter((t) => t >= ab), `${p.ort} ${p.id}`);
+    assert.ok(!/EXDATE|RDATE/.test(text));
+    if (ab > "2027-01-01") continue;
+    const flach = text.replaceAll("\r\n ", "");
+    assert.equal(flach.includes("Flohmarktbereich"), p.ort === "Neuenkirchen" && p.art === "Biotonne");
+    assert.equal(flach.includes("Tippfehler"), p.ort === "Wettringen" && p.art === "Papiertonne");
+  }
+});
+
+test("Offene Feiertage stehen mit eigenem Titel in der Serie der Tonne", () => {
+  const { termine, verschoben, pruefen } = berechne({ start: "2027-01-05", wochen: 1, wahl: { "2027-03-30": "unklar", "2027-05-18": "unklar" } });
+  assert.equal(pruefen.length, 2);
+  const abweichend = Object.fromEntries(pruefen.map((d) => [d, { titel: "Prüfen", notiz: "" }]));
+  const serien = lies(schreibeICS({ ort: "Laer", ab: "2027-01-01", erinnerung: { vorher: 0 }, eintraege: [{ id: "x", titel: "Biotonne", notiz: "", termine, verschoben, abweichend }] }));
+  assert.equal(serien.length, 1);
+  assert.deepEqual(serien[0].map((x) => x.tag), termine);
+  assert.deepEqual(serien[0].filter((x) => x.titel === "Prüfen").map((x) => x.tag), pruefen.toSorted());
 });
 
 test("E-Mail nennt Bekanntes und fragt nur nach dem Rest", () => {

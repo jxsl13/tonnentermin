@@ -135,22 +135,32 @@ export function plaeneAus(kalender) {
 }
 
 /**
- * Sucht den Takt (7, 14, 28 oder 56 Tage), der die Termine am besten beschreibt.
- * Verschobene Tage liegen außerhalb und kommen als Einzeltermine zurück.
+ * Legt die Termine auf möglichst wenige Serien. Jede Serie hat für jede Abfuhr genau einen Platz im Takt,
+ * tage[i] ist der wirkliche Tag zum Platz start + i * takt. Kein Tag erreicht den Platz davor oder
+ * danach, sonst lehnt Outlook die Verschiebung ab. Nach einer Lücke im Takt beginnt eine neue Serie.
  */
-export function erkenneSerie(termine) {
-  let beste = 0, serie = null;
-  for (const takt of [56, 28, 14, 7]) for (let phase = 0; phase < takt; phase++) {
-    const treffer = termine.filter((t) => (ms(t) / TAG_MS) % takt === phase);
-    if (treffer.length < 3) continue;
-    const anzahl = abstand(treffer.at(-1), treffer[0]) / takt + 1;
-    const guete = 2 * treffer.length - anzahl;
-    if (guete <= beste || guete < termine.length * 0.6) continue;
-    beste = guete;
-    const raster = Array.from({ length: anzahl }, (_, i) => plus(treffer[0], i * takt));
-    serie = { start: treffer[0], takt, anzahl, ausfall: raster.filter((t) => !treffer.includes(t)), einzeln: termine.filter((t) => !treffer.includes(t)) };
+export function serienAus(termine) {
+  const serien = [];
+  for (let rest = termine; rest.length;) {
+    let n = rest.length, serie;
+    while (n > 1 && !(serie = passeEin(rest.slice(0, n)))) n--;
+    serien.push(serie ?? { start: rest[0], tage: [rest[0]] });
+    rest = rest.slice(n);
   }
-  return serie ?? { einzeln: termine };
+  return serien;
+}
+
+/** Der Takt mit den wenigsten verlegten Tagen, bei Gleichstand am liebsten mit dem ersten Tag im Takt. */
+function passeEin(tage) {
+  const zahlen = tage.map((t) => ms(t) / TAG_MS);
+  let beste = Infinity, serie = null;
+  for (let takt = 7; takt <= 56; takt += 7) for (const [j, anker] of zahlen.entries()) {
+    const versatz = zahlen.map((z, i) => z - (anker + (i - j) * takt));
+    if (versatz.some((v) => Math.abs(v) >= takt)) continue;
+    const verlegt = versatz.filter(Boolean).length + (versatz[0] ? 0.5 : 0);
+    if (verlegt < beste) { beste = verlegt; serie = { start: plus(tage[j], -j * takt), takt, tage }; }
+  }
+  return serie;
 }
 
 /* ---------- E-Mail an die Abfallberatung ---------- */
@@ -219,8 +229,10 @@ function falte(zeile) {
 }
 
 /**
- * eintraege: [{ id, titel, notiz, termine, verschoben, hinweise, url, erinnerung }]
- * erinnerung am Eintrag geht der allgemeinen vor.
+ * eintraege: [{ id, titel, notiz, termine, verschoben, hinweise, abweichend, url, erinnerung }]
+ * abweichend: { Tag: { titel, notiz } } für einzelne Tage. erinnerung am Eintrag geht der allgemeinen vor.
+ * Je Eintrag und Jahr entsteht eine Serie, damit man eine Tonne im Ganzen löschen kann. Verlegte Tage und Tage
+ * mit eigenem Text sind Ausnahmen darin (RECURRENCE-ID). Mit EXDATE und RDATE klappte der Import im Test nicht.
  * Tage vor ab entfallen, sonst melden Kalender überfällige Erinnerungen. fortsetzung gibt den Serien
  * eine eigene Kennung, damit sie die schon importierten desselben Jahres nicht ersetzen.
  */
@@ -229,25 +241,30 @@ export function schreibeICS({ ort, eintraege, erinnerung, ab, fortsetzung, jetzt
   const stempel = jetzt.toISOString().replace(/[-:]|\.\d+/g, "");
   const kurz = (tag) => tag.replaceAll("-", "");
   const termin = (e, teil, tag, regel) => {
-    const alt = !regel && e.verschoben?.[tag];
-    const notiz = (alt ? `Verschoben, regulär wäre ${alt.split("-").reverse().join(".")}.\n` : "") + (!regel && e.hinweise?.[tag] ? e.hinweise[tag] + "\n" : "") + e.notiz;
+    const serie = regel?.startsWith("RRULE");
+    const alt = !serie && e.verschoben?.[tag];
+    const { titel = e.titel, notiz: text = e.notiz } = (!serie && e.abweichend?.[tag]) || {};
+    const notiz = (alt ? `Verschoben, regulär wäre ${alt.split("-").reverse().join(".")}.\n` : "") + (!serie && e.hinweise?.[tag] ? e.hinweise[tag] + "\n" : "") + text;
     z.push("BEGIN:VEVENT", `UID:${schluessel(`${ort} ${e.id} ${teil}`)}@tonnentermin`, "DTSTAMP:" + stempel,
-      "DTSTART;VALUE=DATE:" + kurz(tag), "DTEND;VALUE=DATE:" + kurz(plus(tag, 1)), ...(regel ?? []),
-      "SUMMARY:" + maskiere(e.titel), "LOCATION:" + maskiere(ort), "DESCRIPTION:" + maskiere(notiz), ...(e.url ? ["URL:" + e.url] : []),
+      "DTSTART;VALUE=DATE:" + kurz(tag), "DTEND;VALUE=DATE:" + kurz(plus(tag, 1)), ...(regel ? [regel] : []),
+      "SUMMARY:" + maskiere(titel), "LOCATION:" + maskiere(ort), "DESCRIPTION:" + maskiere(notiz), ...(e.url ? ["URL:" + e.url] : []),
       "TRANSP:TRANSPARENT", "X-MICROSOFT-CDO-ALLDAYEVENT:TRUE", "X-MICROSOFT-CDO-BUSYSTATUS:FREE");
     const wann = e.erinnerung ?? erinnerung;
-    if (wann.vorher) z.push("BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:" + maskiere(e.titel), "TRIGGER:" + trigger(wann), "END:VALARM");
+    if (wann.vorher) z.push("BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:" + maskiere(titel), "TRIGGER:" + trigger(wann), "END:VALARM");
     z.push("END:VEVENT");
   };
   for (const e of eintraege) {
     const kommende = e.termine.filter((t) => t >= ab);
     for (const jahr of new Set(kommende.map((t) => t.slice(0, 4)))) {
-      const s = erkenneSerie(kommende.filter((t) => t.startsWith(jahr)));
-      // Tage mit Hinweis brauchen einen eigenen Termin, in der Serie ginge der Text verloren.
-      const eigene = kommende.filter((t) => t.startsWith(jahr) && s.start && e.hinweise?.[t] && !s.einzeln.includes(t));
-      if (eigene.length) { s.ausfall.push(...eigene); s.einzeln.push(...eigene); }
-      if (s.start) termin(e, `serie ${jahr}${fortsetzung ? ` ab ${ab}` : ""}`, s.start, [`RRULE:FREQ=WEEKLY;INTERVAL=${s.takt / 7};COUNT=${s.anzahl}`, ...s.ausfall.map((t) => "EXDATE;VALUE=DATE:" + kurz(t))]);
-      for (const t of s.einzeln) termin(e, t, t);
+      for (const [nr, { start, takt, tage }] of serienAus(kommende.filter((t) => t.startsWith(jahr))).entries()) {
+        if (!takt) { termin(e, start, start); continue; }
+        const teil = `serie ${jahr}${nr ? ` teil ${nr + 1}` : ""}${fortsetzung ? ` ab ${ab}` : ""}`;
+        termin(e, teil, start, `RRULE:FREQ=WEEKLY;INTERVAL=${takt / 7};COUNT=${tage.length}`);
+        for (const [i, t] of tage.entries()) {
+          const platz = plus(start, i * takt);
+          if (t !== platz || e.hinweise?.[t] || e.abweichend?.[t]) termin(e, teil, t, "RECURRENCE-ID;VALUE=DATE:" + kurz(platz));
+        }
+      }
     }
   }
   z.push("END:VCALENDAR");

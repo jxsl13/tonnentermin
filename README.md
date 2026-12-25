@@ -48,6 +48,7 @@ npm test    # braucht Node 20 oder neuer
 - Sonst fragt die Seite in jeder Woche mit Feiertag und in der Woche von Rosenmontag nach. Sie rät nie, denn Kommunen verschieben unterschiedlich, auch Tage vor dem Feiertag. "Weiß ich nicht" legt einen Hinweis auf den frühesten möglichen Tag.
 - Jeder Schritt zeigt Kalender, Telefon und E-Mail. Als Adresse dienen nur Sammelpostfächer, nie einzelne Mitarbeiter. Die E-Mail öffnet sich im Mailprogramm mit fertigem Text und fragt nur, was noch offen ist. Die Seite selbst verschickt nichts.
 - Serien laufen bis Jahresende, bei Beginn im Dezember bis Ende des Folgejahres.
+- In der Kalenderdatei hat jede Tonne je Jahr eine eigene Serie, die man im Ganzen löschen kann. Verschobene Tage und Tage mit Hinweis sind Ausnahmen darin (`RECURRENCE-ID`). Mit `EXDATE` und `RDATE` klappte der Import im Test nicht. Nur wenn eine Abfuhr ersatzlos ausfällt, beginnt danach eine zweite Serie.
 - Die Straße wird eingetippt, die Seite schlägt passende vor. Die Suche läuft nur im Browser und verzeiht Abkürzungen, fehlende Umlaute, eine Hausnummer am Ende und kleine Tippfehler. Übernommen werden nur Straßen aus der Liste.
 - Vergangene Tage kommen nicht in die Datei.
 - Die Seite bietet Termine an, so weit die Daten reichen, auch wenn es kein ganzes Jahr ist.
