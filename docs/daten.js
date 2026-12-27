@@ -61,8 +61,8 @@ export const KORREKTUREN = [
   { ort: "Lengerich", art: "Biotonne", bei: "2027-11-08", dazu: ["2027-10-25"] },
   { ort: "Lotte", art: "Gelber Sack oder Gelbe Tonne", bei: "2027-04-12", weg: ["2027-03-31"], dazu: ["2027-03-30"] },
   { ort: "Nordwalde", art: "Gelber Sack oder Gelbe Tonne", dazu: ["2027-11-06"] },
-  // Für diese beiden liegt kein Original vor. Der Tag folgt aus dem Rhythmus, deshalb der Hinweis.
-  { ort: "Wettringen", art: "Papiertonne", weg: ["2027-11-14"], dazu: ["2027-10-14"], hinweis: "Bei der EGST steht stattdessen Sonntag, 14. November, vermutlich ein Tippfehler" },
+  { ort: "Wettringen", art: "Papiertonne", weg: ["2027-11-14"], dazu: ["2027-10-14"] },
+  // Für Rheine liegt kein Original vor. Der Tag folgt aus dem Rhythmus, deshalb der Hinweis.
   { ort: "Rheine", art: "Papiertonne", bei: "2027-02-01", weg: ["2027-01-07"], dazu: ["2027-01-04"], hinweis: "Bei der EGST steht stattdessen Donnerstag, 7. Januar, vermutlich ein Tippfehler" },
 ];
 
@@ -82,6 +82,9 @@ export const KORREKTUREN = [
  * text:       erklärt eine Tour, wenn Wochentag und Rhythmus es nicht können.
  * hinweise:   Zusatz zu einem einzelnen Abfuhrtag.
  */
+// Gemeindekalender Wettringen: Nur der 2. Januar ist ausdrücklich als Außentour markiert.
+const wettringenRest = "21|18|18|15|13|10|8|5|2 30|28|25|23";
+
 export const KALENDER = [
   {
     ort: "Ibbenbüren", jahr: 2027,
@@ -456,10 +459,11 @@ export const KALENDER = [
     },
   },
   {
-    ort: "Wettringen", jahr: 2027, quelle: EGST,
-    // 2026 fuhr die Außentour bei Restmüll und Papier freitags, für 2027 nennt die EGST überall Donnerstag.
+    ort: "Wettringen", jahr: 2027,
+    quelle: { titel: "Umweltkalender 2027, Gemeinde Wettringen", url: "https://www.wettringen.de/artikel/2026/quartal-4/umweltkalender-2027-online/" },
     touren: [
-      { art: "Restmüll", wochen: 4, woche: "2027-01-18", tage: [4] },
+      { art: "Restmüll", bezirk: "Übriges Gemeindegebiet", termine: wettringenRest },
+      { art: "Restmüll", bezirk: "Außentour", termine: "2 " + wettringenRest },
       { art: "Biotonne", wochen: 2, woche: "2027-01-11", tage: [4] },
       { art: "Papiertonne", wochen: 4, woche: "2027-01-04", tage: [4] },
       { art: "Gelber Sack oder Gelbe Tonne", wochen: 4, woche: "2027-01-25", tage: [3] },
@@ -468,7 +472,6 @@ export const KALENDER = [
       "2027-03-24": "2027-03-23", "2027-03-25": "2027-03-24", "2027-04-01": "2027-04-02", "2027-05-06": "2027-05-07", "2027-05-19": "2027-05-20",
       "2027-05-20": "2027-05-21", "2027-05-27": "2027-05-28", "2027-11-03": "2027-11-04", "2027-11-04": "2027-11-05",
     },
-    hinweise: { "2027-10-14": "Bei der EGST steht stattdessen Sonntag, 14. November, vermutlich ein Tippfehler" },
   },
   {
     ort: "Greven", jahr: 2027,
