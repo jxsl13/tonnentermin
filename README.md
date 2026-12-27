@@ -78,16 +78,13 @@ npm test    # braucht Node 20 oder neuer
 | Nordwalde | vollständig (EGST), die Gelbe Tonne am 6. November fehlt dort und stammt aus dem Kalender der Gemeinde |
 | Saerbeck | vollständig, Gelb im März auch ohne Feiertag vorgezogen, stimmt mit der EGST überein |
 | Westerkappeln | vollständig (EGST), Gelber Sack nördlich und südlich der L599/L595 |
-| Wettringen | vollständig (EGST), zwei Punkte offen, siehe unten |
+| Wettringen | [Umweltkalender 2027 der Gemeinde](https://www.wettringen.de/artikel/2026/quartal-4/umweltkalender-2027-online/), Restmüll am 2. Januar nur Außentour |
 | Rheine | vollständig (EGST, alle 1.100 Adressen), Papier und Gelb nach dem nächsten Termin |
 | Greven | vollständig (Grevenkalender, Straßen aus der EGST, alle 435 Adressen), Papier einmal im Monat |
 
 "EGST" heißt: abgelesen aus der [Terminabfrage der EGST](https://www.egst.de/de/abfallabholung/), weil kein lesbarer Kalender der Gemeinde vorlag.
 
-Offen in Wettringen:
-
-- Für Papier nennt die EGST Sonntag, 14. November, dafür fehlt Donnerstag, 14. Oktober. Eingetragen ist der Oktobertermin mit Hinweis.
-- 2026 fuhr die Außentour bei Restmüll und Papier freitags. Für 2027 nennt die EGST auch dort Donnerstag.
+In Wettringen enthält der hinterlegte Plan für die Außentour den 2. Januar zusätzlich zu den nicht nach Tour getrennten Restmüllterminen im Gemeindekalender. Der Kalender nennt für Altpapier den 14. Oktober und den 11. November. Die Straßenabfrage bei der EGST bleibt für Restmüll unverändert.
 
 Termine für große Container veröffentlicht nach bisherigem Stand nur Ibbenbüren. Überall sonst fragt die Seite danach, ebenso nach Ablauf eines Kalenders.
 
@@ -103,10 +100,11 @@ Der Abgleich mit der EGST (22.12.2026, 2.571 Adressen, in großen Orten außer G
 | Lengerich, Bio montags | 25. Oktober fehlt | 25. Oktober |
 | Lotte-Büren, Gelb | 31. März | 30. März |
 | Nordwalde, Gelb | 6. November fehlt | 6. November |
+| Wettringen, Papier | 14. November statt 14. Oktober (Abgleich vom 22.12.) | 14. Oktober; regulärer Novembertermin ist der 11. November |
 
 Der Grevenkalender druckt außerdem Abfuhren am Sonntag, 21. März. Eingetragen bleibt Samstag, der 20., wie bei der EGST.
 
-Ohne Original, nur aus dem Rhythmus geschlossen und deshalb mit Hinweis im Kalender: Wettringen, Papier (14. Oktober statt 14. November) und Rheine, Ahseweg, Papier (4. statt 7. Januar).
+Ohne Original, nur aus dem Rhythmus geschlossen und deshalb mit Hinweis im Kalender: Rheine, Ahseweg, Papier (4. statt 7. Januar).
 
 ## Kalender ergänzen
 

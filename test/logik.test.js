@@ -169,7 +169,7 @@ test("Neuenkirchen entspricht dem PDF", () => {
   vergleiche(N("Papiertonne", 5, 4), "15 | 12 | 12 | 9 | 8 | 4 | 2 30 | 27 | 24 | 22 | 19 | 17");
   vergleiche(N(GELB, 1, 2, "St. Arnold oder Außenbereich"), "11 25 | 8 22 | 8 20 | 5 19 | 3 18 31 | 14 28 | 12 26 | 9 23 | 6 20 | 4 18 | 2 15 29 | 13 27");
   vergleiche(N(GELB, 2, 2, "Neuenkirchen-Ort (Innenbereich)"), "12 26 | 9 23 | 9 22 | 6 20 | 4 19 | 1 15 29 | 13 27 | 10 24 | 7 21 | 5 19 | 3 16 30 | 14 28");
-  assert.deepEqual(PLAENE.filter((p) => Object.keys(p.hinweise).length).map((p) => p.ort + " " + p.art), ["Neuenkirchen Biotonne", "Wettringen Papiertonne"]);
+  assert.deepEqual(PLAENE.filter((p) => Object.keys(p.hinweise).length).map((p) => p.ort + " " + p.art), ["Neuenkirchen Biotonne"]);
 });
 
 test("Metelen entspricht dem PDF", () => {
@@ -263,12 +263,6 @@ const EGST = {
     ["Gelber Sack oder Gelbe Tonne", "nördlich von Mettinger und Osnabrücker Straße", "13 27|10 24|10 23|7 21|5 20|2 16 30|14 28|11 25|8 22|6 20|4 17|1 15 29"],
     ["Gelber Sack oder Gelbe Tonne", "südlich von Mettinger und Osnabrücker Straße", "14 28|11 25|11 24|8 22|7 21|3 17|1 15 29|12 26|9 23|7 21|5 18|2 16 30"],
   ],
-  Wettringen: [
-    ["Restmüll", undefined, "21|18|18|15|13|10|8|5|2 30|28|25|23"],
-    ["Biotonne", undefined, "14 28|11 25|11 24|8 22|7 21|3 17|1 15 29|12 26|9 23|7 21|5 18|2 16 30"],
-    ["Papiertonne", undefined, "7|4|4|2 29|28|24|22|19|16|14|11|9"],
-    ["Gelber Sack oder Gelbe Tonne", undefined, "27|24|23|21|20|16|14|11|8|6|4|1 29"],
-  ],
 };
 
 test("Orte aus der EGST-Abfrage entsprechen dem Original", () => {
@@ -278,6 +272,27 @@ test("Orte aus der EGST-Abfrage entsprechen dem Original", () => {
       const p = PLAENE.filter((x) => x.ort === ort && x.art === art && x.bezirk === bezirk);
       assert.equal(p.length, 1, `${ort} ${art} ${bezirk}`);
       assert.deepEqual(p[0].termine, ausListe(2027, tage), `${ort} ${art} ${bezirk}`);
+    }
+  }
+});
+
+test("Wettringen entspricht dem Umweltkalender 2027 der Gemeinde", () => {
+  const W = (art, bezirk) => PLAENE.find((p) => p.ort === "Wettringen" && p.art === art && p.bezirk === bezirk);
+  const rest = "21|18|18|15|13|10|8|5|2 30|28|25|23";
+  assert.equal(PLAENE.filter((p) => p.ort === "Wettringen").length, 5);
+  vergleiche(W("Restmüll", "Übriges Gemeindegebiet"), rest);
+  vergleiche(W("Restmüll", "Außentour"), "2 " + rest);
+  vergleiche(W("Biotonne"), "14 28|11 25|11 24|8 22|7 21|3 17|1 15 29|12 26|9 23|7 21|5 18|2 16 30");
+  vergleiche(W("Papiertonne"), "7|4|4|2 29|28|24|22|19|16|14|11|9");
+  vergleiche(W("Gelber Sack oder Gelbe Tonne"), "27|24|23|21|20|16|14|11|8|6|4|1 29");
+  for (const [bezirk, ersteAbfuhr] of [["Außentour", "2027-01-02"], ["Übriges Gemeindegebiet", "2027-01-21"]]) {
+    const p = W("Restmüll", bezirk);
+    for (const [ab, ersterTag] of [["2027-01-01", ersteAbfuhr], ["2027-01-03", "2027-01-21"]]) {
+      const text = schreibeICS({ ort: p.ort, ab, erinnerung: { vorher: 0 },
+        eintraege: [{ id: p.id, titel: p.art, notiz: "", termine: p.termine }] });
+      const tage = lies(text).flat().map((x) => x.tag);
+      assert.equal(tage[0], ersterTag, bezirk);
+      assert.deepEqual(tage, p.termine.filter((t) => t >= ab), bezirk);
     }
   }
 });
@@ -485,7 +500,6 @@ test("Die Kalenderdatei enthält für jeden Plan eine Serie mit genau den abgele
     if (ab > "2027-01-01") continue;
     const flach = text.replaceAll("\r\n ", "");
     assert.equal(flach.includes("Flohmarktbereich"), p.ort === "Neuenkirchen" && p.art === "Biotonne");
-    assert.equal(flach.includes("Tippfehler"), p.ort === "Wettringen" && p.art === "Papiertonne");
   }
 });
 
